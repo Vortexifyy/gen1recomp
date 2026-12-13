@@ -141,8 +141,19 @@ local function progress(s, shinyOnly)
   return n
 end
 
-local function markCaught(s, shiny)
-  Collection.markCaught(s.selected, shiny)
+local function updateCaught(s, shinyTab)
+  local entry = s.collection[s.selected]
+  if shinyTab then
+    if entry and entry.shiny then
+      Collection.unmarkCaught(s.selected, true)
+    else
+      Collection.markCaught(s.selected, true)
+    end
+  elseif entry and entry.caught then
+    Collection.unmarkCaught(s.selected, false)
+  else
+    Collection.markCaught(s.selected, false)
+  end
   s.collection = Collection.load()
   s.collectionRevision = Collection.revision()
   s.sprite, s.spriteFor = nil, nil
@@ -276,10 +287,10 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
   end
   local buttonY = y + bodyH - m.btnH - 8 * m.s
   LV.btn(imp, detailX + 8 * m.s, buttonY, detailW - 16 * m.s, m.btnH,
-    "pokedex-caught", shinyTab and (shinyCaught and "Shiny caught ✓" or "Mark shiny")
-      or (caught and "Caught ✓" or "Mark caught"), {
+    "pokedex-caught", shinyTab and (shinyCaught and "Unmark shiny" or "Mark shiny")
+      or (caught and "Unmark caught" or "Mark caught"), {
       face = "primary", font = "small", active = shinyTab and shinyCaught or caught,
-      action = function() markCaught(s, shinyTab) end,
+      action = function() updateCaught(s, shinyTab) end,
     })
   Kit.textCenter("micro", shinyTab and "Shiny collection" or "Pokémon collection",
     detailX, buttonY - 16 * m.s, detailW, PAL.muted)
