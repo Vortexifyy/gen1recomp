@@ -1494,13 +1494,33 @@ function Pokemon.picBaseSpecies(species)
   return species, nil
 end
 
-local function native_shiny(personality, otId, otSecretId)
+local function shinyDenominator()
+  -- The live Gen 3 session's options table is bound to its per-game save
+  -- options block by Options.bind. Outside gameplay, retain vanilla odds.
+  local gameRuntime = package.loaded["src.core.game3.runtime"]
+  local session = gameRuntime and gameRuntime.getSession and gameRuntime.getSession()
+  local version = session and session.version
+  if version ~= "ruby" and version ~= "sapphire" then return 8192 end
+  local options = session and session.options
+  local denominator = type(options) == "table" and tonumber(options.shinyRate) or nil
+  if denominator == 4096 or denominator == 2048 or denominator == 1024
+      or denominator == 512 or denominator == 256 or denominator == 128
+      or denominator == 64 or denominator == 1 then
+    return denominator
+  end
+  return 8192
+end
+
+local function native_shiny(personality, otId, otSecretId, denominator)
   local p = (tonumber(personality) or 0) % 4294967296
   local full = (tonumber(otId) or 0) % 4294967296
   local tid = full % 65536
   local sid = (tonumber(otSecretId) or math.floor(full / 65536)) % 65536
   local value = bit.bxor(bit.bxor(tid, sid), bit.bxor(math.floor(p / 65536), p % 65536))
-  return value < 8
+  -- Gen 3's XOR value is 16-bit. The original value < 8 is 1/8192;
+  -- scaling the threshold preserves the same calculation at other rates.
+  local threshold = math.floor(65536 / (tonumber(denominator) or 8192))
+  return value < math.max(1, math.min(65536, threshold))
 end
 
 -- pokefirered/src/pokemon.c:6062
@@ -1508,7 +1528,7 @@ function Pokemon.isShiny(mon)
   if not mon then return false end
   if mon.isShiny ~= nil then return not not mon.isShiny end
   if not ModRuntime.wantsHook("shiny.roll") then
-    return native_shiny(mon.personality, mon.otId or mon.trainerId, mon.otSecretId)
+    return native_shiny(mon.personality, mon.otId or mon.trainerId, mon.otSecretId, shinyDenominator())
   end
   local species = Pokemon.speciesOf(mon)
   local ivs
@@ -1517,7 +1537,7 @@ function Pokemon.isShiny(mon)
     for k, v in pairs(mon.ivs) do ivs[k] = v end
   end
   local shiny = ModRuntime.call("shiny.roll", function(c)
-    return native_shiny(c.personality, c.otId, c.otSecretId)
+    return native_shiny(c.personality, c.otId, c.otSecretId, shinyDenominator())
   end, { species = species, def = species_hook_def(species, Pokemon.speciesMeta(species)),
          level = mon.level, personality = mon.personality, ivs = ivs,
          otId = mon.otId or mon.trainerId, otSecretId = mon.otSecretId })
