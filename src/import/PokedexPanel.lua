@@ -13,7 +13,7 @@ local SPRITE_ROOT = "pokedex_sprites"
 local function state(imp)
   if imp._pokedexState then return imp._pokedexState end
   local s = {
-    species = {}, byId = {}, selected = 1, query = "",
+    species = {}, byId = {}, selected = 1, query = "", generation = 0,
     loaded = false, loading = false, error = nil,
     collection = {}, spriteJob = nil, sprite = nil, spriteFor = nil,
     speciesJob = nil,
@@ -135,14 +135,21 @@ local function changeSelection(s, id)
   s.sprite, s.spriteFor = nil, nil
 end
 
+local GENERATION_RANGES = {
+  [1] = { 1, 151 }, [2] = { 152, 251 }, [3] = { 252, 386 },
+  [4] = { 387, 493 }, [5] = { 494, 649 }, [6] = { 650, 721 },
+  [7] = { 722, 809 }, [8] = { 810, 905 }, [9] = { 906, 1025 },
+}
+
 local function filtered(s)
   local out = {}
   local q = (s.query or ""):lower()
+  local range = GENERATION_RANGES[s.generation]
   for _, entry in ipairs(s.species) do
-    if q == "" or entry.name:lower():find(q, 1, true)
-        or tostring(entry.id):find(q, 1, true) then
-      out[#out + 1] = entry
-    end
+    local matchesSearch = q == "" or entry.name:lower():find(q, 1, true)
+      or tostring(entry.id):find(q, 1, true)
+    local matchesGeneration = not range or (entry.id >= range[1] and entry.id <= range[2])
+    if matchesSearch and matchesGeneration then out[#out + 1] = entry end
   end
   return out
 end
@@ -187,6 +194,27 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
     s.listScroll = 0
   end
   y = y + searchH + gap
+
+  local filterH = math.max(Kit.tapMin(), 28 * m.s)
+  local filterGap = math.max(2 * m.s, 3 * m.s)
+  local chipW = (w - filterGap * 9) / 10
+  local generationLabels = { "All", "Gen 1", "Gen 2", "Gen 3", "Gen 4",
+    "Gen 5", "Gen 6", "Gen 7", "Gen 8", "Gen 9" }
+  for i, label in ipairs(generationLabels) do
+    local generation = i - 1
+    if Kit.chip(x + (i - 1) * (chipW + filterGap), y, chipW, filterH,
+        label, s.generation == generation, PAL.accent, "pokedex-generation-" .. generation) then
+      s.generation = generation
+      s.listScroll = 0
+      local matches = filtered(s)
+      local selectedStillVisible = false
+      for _, entry in ipairs(matches) do
+        if entry.id == s.selected then selectedStillVisible = true; break end
+      end
+      if not selectedStillVisible and matches[1] then changeSelection(s, matches[1].id) end
+    end
+  end
+  y = y + filterH + gap
 
   if s.error then
     Kit.textWrapped("small", s.error, x, y, w, PAL.red, 3)
