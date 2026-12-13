@@ -3,6 +3,7 @@
 local Kit = require("src.ui.kit.Kit")
 local Theme = require("src.ui.kit.Theme")
 local Fetch = require("src.net.Fetch")
+local Collection = require("src.import.PokedexCollection")
 
 local PokedexPanel = {}
 local PAL = Theme.PAL
@@ -15,34 +16,11 @@ local function state(imp)
   local s = {
     species = {}, byId = {}, selected = 1, query = "", generation = 0,
     loaded = false, loading = false, error = nil,
-    collection = {}, spriteJob = nil, sprite = nil, spriteFor = nil,
-    speciesJob = nil,
+    collection = Collection.load(), collectionRevision = Collection.revision(),
+    spriteJob = nil, sprite = nil, spriteFor = nil, speciesJob = nil,
   }
-  local saved = love.filesystem.read(DATA_PATH)
-  if type(saved) == "string" then
-    for line in saved:gmatch("[^\r\n]+") do
-      local id, shiny = line:match("^(%d+),(%d+)$")
-      id, shiny = tonumber(id), tonumber(shiny)
-      if id and id >= 1 and id <= 1025 then
-        s.collection[id] = { caught = true, shiny = shiny == 1 }
-      end
-    end
-  end
   imp._pokedexState = s
   return s
-end
-
-local function save(s)
-  local rows = {}
-  for id, entry in pairs(s.collection) do
-    if entry.caught or entry.shiny then
-      rows[#rows + 1] = { id = id, shiny = entry.shiny and 1 or 0 }
-    end
-  end
-  table.sort(rows, function(a, b) return a.id < b.id end)
-  local out = {}
-  for _, row in ipairs(rows) do out[#out + 1] = row.id .. "," .. row.shiny end
-  love.filesystem.write(DATA_PATH, table.concat(out, "\n"))
 end
 
 local function titleName(name)
@@ -164,17 +142,20 @@ local function progress(s, shinyOnly)
 end
 
 local function markCaught(s, shiny)
-  local c = s.collection[s.selected] or { caught = false, shiny = false }
-  c.caught = true
-  if shiny then c.shiny = not c.shiny end
-  if not c.shiny and not c.caught then s.collection[s.selected] = nil
-  else s.collection[s.selected] = c end
-  save(s)
+  Collection.markCaught(s.selected, shiny)
+  s.collection = Collection.load()
+  s.collectionRevision = Collection.revision()
   s.sprite, s.spriteFor = nil, nil
 end
 
 function PokedexPanel.draw(imp, x, y, w, h, m)
   local s = state(imp)
+  local revision = Collection.revision()
+  if s.collectionRevision ~= revision then
+    s.collection = Collection.load()
+    s.collectionRevision = revision
+    s.sprite, s.spriteFor = nil, nil
+  end
   loadSpecies(s)
   pumpSpecies(s)
   pumpSprite(s)
