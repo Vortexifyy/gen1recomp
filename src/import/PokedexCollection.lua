@@ -1,0 +1,117 @@
+-- Launcher-wide Pokédex collection shared by all game generations.
+-- This file is deliberately separate from cartridge saves.
+local Collection = {}
+local PATH = "pokedex_collection.txt"
+local revision = 0
+
+local function readAll()
+  local entries = {}
+  local raw = love.filesystem.read(PATH)
+  if type(raw) == "string" then
+    for line in raw:gmatch("[^\r\n]+") do
+      local id, shiny = line:match("^(%d+),(%d+)$")
+      id, shiny = tonumber(id), tonumber(shiny)
+      if id and id >= 1 and id <= 1025 then
+        entries[id] = { caught = true, shiny = shiny == 1 }
+      end
+    end
+  end
+  return entries
+end
+
+local function writeAll(entries)
+  local rows = {}
+  for id, entry in pairs(entries) do
+    if entry.caught or entry.shiny then
+      rows[#rows + 1] = { id = id, shiny = entry.shiny and 1 or 0 }
+    end
+  end
+  table.sort(rows, function(a, b) return a.id < b.id end)
+  local out = {}
+  for _, row in ipairs(rows) do out[#out + 1] = row.id .. "," .. row.shiny end
+  local ok, err = love.filesystem.write(PATH, table.concat(out, "\n"))
+  if not ok then error("Could not save Pokédex collection: " .. tostring(err)) end
+  revision = revision + 1
+end
+
+function Collection.load()
+  return readAll()
+end
+
+function Collection.revision()
+  return revision
+end
+
+function Collection.markCaught(id, shiny)
+  id = tonumber(id)
+  if not id or id < 1 or id > 1025 then return false end
+  local entries = readAll()
+  local entry = entries[id] or { caught = false, shiny = false }
+  entry.caught = true
+  if shiny then entry.shiny = not entry.shiny end
+  entries[id] = entry
+  writeAll(entries)
+  return true
+end
+
+local function nationalNumber(payload)
+  if type(payload) ~= "table" then return nil end
+  local game = payload.game
+  local data = game and game.data
+  if payload.speciesId ~= nil then
+    local ok, Pokemon = pcall(require, "src.core.game3.pokemon")
+    if ok and Pokemon and Pokemon.national then
+      local okN, number = pcall(Pokemon.national, payload.speciesId)
+      if okN and tonumber(number) then return tonumber(number) end
+    end
+    local id = tonumber(payload.speciesId)
+    if id and id >= 1 and id <= 251 then return id end
+  end
+  local species = payload.species
+  if species == nil and payload.mon then species = payload.mon.species end
+  if species == nil or type(data) ~= "table" then return nil end
+
+  local gen1 = data.pokemon and data.pokemon[species]
+  if type(gen1) == "table" and tonumber(gen1.dex) then return tonumber(gen1.dex) end
+
+  local gen2Dex = data.gen2Pokedex
+  local gen2Entry = gen2Dex and gen2Dex.entries and gen2Dex.entries[species]
+  if type(gen2Entry) == "table" and tonumber(gen2Entry.dex) then
+    return tonumber(gen2Entry.dex)
+  end
+  return nil
+end
+
+local function shinyCaught(payload)
+  local mon = payload and payload.mon
+  if type(mon) ~= "table" then return false end
+  if mon.shiny == true or mon.isShiny == true then return true end
+  if payload.speciesId ~= nil then
+    local ok, Pokemon = pcall(require, "src.core.game3.pokemon")
+    if ok and Pokemon and Pokemon.isShiny then
+      local okS, result = pcall(Pokemon.isShiny, mon)
+      if okS then return result == true end
+    end
+  elseif mon.dvs ~= nil then
+    local ok, Mon = pcall(require, "src.battle.gen2.Mon")
+    if ok and Mon and Mon.isShiny then
+      local okS, result = pcall(Mon.isShiny, mon.dvs)
+      if okS then return result == true end
+    end
+  end
+  return false
+end
+
+function Collection.recordCaught(payload)
+  local id = nationalNumber(payload)
+  if not id or id < 1 or id > 1025 then return false end
+  local entries = readAll()
+  local entry = entries[id] or { caught = false, shiny = false }
+  entry.caught = true
+  if shinyCaught(payload) then entry.shiny = true end
+  entries[id] = entry
+  writeAll(entries)
+  return true
+end
+
+return Collection
