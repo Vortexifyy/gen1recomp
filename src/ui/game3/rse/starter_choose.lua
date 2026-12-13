@@ -8,6 +8,7 @@ local Trig = require("src.core.game3.trig")
 local bit = require("bit")
 
 local StarterChoose = {}
+local PokedexCollection = require("src.import.PokedexCollection")
 StarterChoose.__index = StarterChoose
 
 -- pokeemerald/src/starter_choose.c:30
@@ -248,6 +249,10 @@ function StarterChoose:frame(inp)
       self.confirm = nil
       self.done = true
       self.result = self.selection
+      -- Starter selection bypasses the normal successful-catch event.
+      if self.mon and self.mon.species then
+        PokedexCollection.recordCaught({ speciesId = self.mon.species })
+      end
     elseif r == 1 or r == -1 then
       Kit.playSe("SE_SELECT")
       self.confirm = nil
