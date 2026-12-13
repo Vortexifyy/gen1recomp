@@ -730,11 +730,6 @@ function Game3:logicSpeed()
   if self:speedLocked() then return 1 end
   local override = tonumber(self.speedOverride)
   if override then return math.max(1, override) end
-  local b = self.phase == "boot" and self.boot
-  if b and (b.phase == Boot.PHASE.INTRO or b.phase == Boot.PHASE.TITLE
-      or b.phase == Boot.PHASE.TITLE_CRY or b.phase == Boot.PHASE.TITLE_RESTART) then
-    return 1
-  end
   if not ModRuntime.wantsHook("core.logic_speed") then return self:_resolveLogicSpeed() end
   return lazyReq("src.core.GameSpeed").clamp(ModRuntime.call("core.logic_speed",
     resolveLogicSpeedVanilla, self))
