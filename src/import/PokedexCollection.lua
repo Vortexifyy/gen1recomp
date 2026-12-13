@@ -48,8 +48,24 @@ function Collection.markCaught(id, shiny)
   local entries = readAll()
   local entry = entries[id] or { caught = false, shiny = false }
   entry.caught = true
-  if shiny then entry.shiny = not entry.shiny end
+  if shiny then entry.shiny = true end
   entries[id] = entry
+  writeAll(entries)
+  return true
+end
+
+function Collection.unmarkCaught(id, shinyOnly)
+  id = tonumber(id)
+  if not id or id < 1 or id > 1025 then return false end
+  local entries = readAll()
+  local entry = entries[id]
+  if not entry then return true end
+  if shinyOnly then
+    entry.shiny = false
+    if not entry.caught then entries[id] = nil end
+  else
+    entries[id] = nil
+  end
   writeAll(entries)
   return true
 end
