@@ -215,12 +215,12 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
   local contentH = #rows * (rowH + rowGap)
   local maxAt = Kit.scrollExtent(math.max(0, contentH - rowGap), bodyH)
   s.listScroll = Kit.scrollInput(s.listScroll or 0, maxAt, listX, y, listW, bodyH)
+  Kit.card(listX, y, listW, bodyH, "muted")
+  Kit.card(detailX, y, detailW, bodyH, "selected")
   local listTop = Kit.scrollBegin(listX, y, listW, bodyH, s.listScroll, maxAt)
   local visibleFirst = math.max(1, math.floor(s.listScroll / (rowH + rowGap)) + 1)
   local visibleLast = math.min(#rows, math.ceil((s.listScroll + bodyH) / (rowH + rowGap)))
   local LV = require("src.import.LauncherView")
-  Kit.card(listX, y, listW, bodyH, "muted")
-  Kit.card(detailX, y, detailW, bodyH, "selected")
   for i = visibleFirst, visibleLast do
     local entry = rows[i]
     local yy = listTop + (i - 1) * (rowH + rowGap)
@@ -275,7 +275,7 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
   Kit.textCenter("micro", shinyTab and "Shiny collection" or "Pokémon collection",
     detailX, buttonY - 16 * m.s, detailW, PAL.muted)
   Kit.text("micro", (#rows .. (s.query ~= "" and " search results" or " Pokémon in National Dex")),
-    listX + 4 * m.s, y + bodyH + 4 * m.s, listW, PAL.muted)
+    listX + 4 * m.s, y + bodyH + 4 * m.s, PAL.muted)
   return y - top + bodyH + 24 * m.s
 end
 
