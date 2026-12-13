@@ -203,7 +203,7 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
   for i, label in ipairs(generationLabels) do
     local generation = i - 1
     if Kit.chip(x + (i - 1) * (chipW + filterGap), y, chipW, filterH,
-        label, s.generation == generation, PAL.accent, "pokedex-generation-" .. generation) then
+        label, s.generation == generation, PAL.blue, "pokedex-generation-" .. generation) then
       s.generation = generation
       s.listScroll = 0
       local matches = filtered(s)
