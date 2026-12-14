@@ -1030,7 +1030,7 @@ end
 function Renderer:endFrame(zones, worldZones, frameOpts)
   local generation = frameOpts and frameOpts.generation or 1
   GameViewport.setTarget()
-  local R = self:frameRects()
+  local R = self:frameRects(generation)
   local ww, wh, pw, ph = R.ww, R.wh, R.pw, R.ph
   local dpiX, dpiY, vx, vy, cut = R.dpiX, R.dpiY, R.vx, R.vy, R.cut
   local vux, vuy, vuw, vuh = R.vux, R.vuy, R.vuw, R.vuh
