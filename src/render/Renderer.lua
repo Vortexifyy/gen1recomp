@@ -971,18 +971,21 @@ function Renderer:frameRects(generation)
   end
   r.uoy = uoyPx / dpiY
 
-  -- Game Boy Advance scenes are authored at 240x160, but unlike the
-  -- overworld they do not have a wider world canvas to fill a widescreen
-  -- window. For the Game3 boot/title and battle presentation, map the native
-  -- frame across the full safe viewport. Keep this opt-in and generation-
-  -- scoped so Gen1/2 and ordinary Game3 field rendering are unchanged.
-  if self.uiStretch and generation == 3 then
-    local stretchX = pw / uiw
-    local stretchY = ph / uih
-    r.Up = math.min(stretchX, stretchY)
-    r.Ux, r.Uy = stretchX / dpiX, stretchY / dpiY
+  -- Opt-in presentation for native Game Boy Advance full-screen scenes.
+  -- Keep it generation-scoped so Gen1/2 and ordinary Game3 field rendering
+  -- are unchanged.
+  if self.uiWideScene and generation == 3 then
+    -- Preserve the GBA's 3:2 pixel aspect ratio. Fit the full native frame
+    -- inside the widescreen viewport and center it, rather than stretching
+    -- sprites, text, and UI independently in X and Y. The surrounding area
+    -- is filled by the normal scene surround color.
+    local scale = math.min(pw / uiw, ph / uih)
+    r.Up = scale
+    r.Ux, r.Uy = scale / dpiX, scale / dpiY
     r.uvpw, r.uvph = uiw * r.Ux, uih * r.Uy
-    r.uox, r.uoy = vx / dpiX, vy / dpiY
+    local uoxPx = vx + math.floor((pw - uiw * scale) / 2)
+    local uoyPx = vy + math.floor((ph - uih * scale) / 2)
+    r.uox, r.uoy = uoxPx / dpiX, uoyPx / dpiY
     r.ox, r.oy = r.uox, r.uoy
     r.vpw, r.vph = r.uvpw, r.uvph
   end
