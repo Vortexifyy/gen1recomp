@@ -662,6 +662,15 @@ function Battle.start(opts)
     local session = opts.session
       or (Runtime and Runtime.getSession and Runtime.getSession())
     st.session = session
+    -- Keep a persistent shiny-hunt count in the game's saved options block.
+    if session and opts.wild and not linkBattle and not opts.oldManTutorial
+        and not opts.pokedude and not opts.pyramid and not opts.pike then
+      local Options = require("src.core.game3.options")
+      local huntOptions = Options.ensure(session)
+      if huntOptions.encounterCounter ~= false then
+        huntOptions.encounterCount = math.max(0, math.floor(tonumber(huntOptions.encounterCount) or 0)) + 1
+      end
+    end
     st.enigmaBerries = opts.enigmaBerries
     require("src.core.game3.battle.held_items").installEnigmaState(st)
     st.pyramid = opts.pyramid == true
