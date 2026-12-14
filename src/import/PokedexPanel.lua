@@ -17,7 +17,7 @@ local function state(imp)
     species = {}, byId = {}, selected = 1, query = "", generation = 0,
     loaded = false, loading = false, error = nil,
     collection = Collection.load(), collectionRevision = Collection.revision(),
-    spriteJob = nil, sprite = nil, spriteFor = nil, speciesJob = nil,
+    spriteJobs = {}, sprites = {}, speciesJob = nil,
   }
   imp._pokedexState = s
   return s
@@ -74,35 +74,39 @@ end
 local function requestSprite(s, shiny)
   local entry = selected(s)
   if not entry then return end
+  local key = entry.id .. (shiny and ":shiny" or ":normal")
+  local kind = shiny and "shiny" or "normal"
+  s.sprites[entry.id] = s.sprites[entry.id] or {}
+  if s.sprites[entry.id][kind] ~= nil then return end
   local path = spritePath(entry.id, shiny)
   if love.filesystem.getInfo(path, "file") then
     local ok, img = pcall(love.graphics.newImage, path)
-    s.sprite = ok and img or nil
-    s.spriteFor = entry.id .. (shiny and ":shiny" or ":normal")
+    s.sprites[entry.id][kind] = ok and img or false
     return
   end
-  if s.spriteJob then Fetch.cancel(s.spriteJob); Fetch.release(s.spriteJob); s.spriteJob = nil end
+  if s.spriteJobs[key] then return end
   love.filesystem.createDirectory(SPRITE_ROOT)
   local url = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/"
     .. (shiny and "shiny/" or "") .. tostring(entry.id) .. ".png"
-  s.spriteJob = Fetch.download(url, path, { userAgent = "G1R-Deluxe-Pokedex", maxSeconds = 20 })
-  s.spriteFor = entry.id .. (shiny and ":shiny" or ":normal")
-  s.sprite = nil
+  s.spriteJobs[key] = { job = Fetch.download(url, path,
+    { userAgent = "G1R-Deluxe-Pokedex", maxSeconds = 20 }), id = entry.id, shiny = shiny }
 end
 
 local function pumpSprite(s)
-  if not s.spriteJob then return end
-  local result = Fetch.poll(s.spriteJob)
-  if result.status == "pending" then return end
-  Fetch.release(s.spriteJob)
-  s.spriteJob = nil
-  if result.status == "ok" then
-    local path = s.spriteFor and s.spriteFor:match("^(%d+)")
-    local shiny = s.spriteFor and s.spriteFor:find(":shiny", 1, true) ~= nil
-    local file = path and spritePath(tonumber(path), shiny)
-    if file then
-      local ok, img = pcall(love.graphics.newImage, file)
-      s.sprite = ok and img or nil
+  for key, pending in pairs(s.spriteJobs) do
+    local result = Fetch.poll(pending.job)
+    if result.status ~= "pending" then
+      Fetch.release(pending.job)
+      s.spriteJobs[key] = nil
+      if result.status == "ok" then
+        local path = spritePath(pending.id, pending.shiny)
+        local ok, img = pcall(love.graphics.newImage, path)
+        s.sprites[pending.id] = s.sprites[pending.id] or {}
+        s.sprites[pending.id][pending.shiny and "shiny" or "normal"] = ok and img or false
+      else
+        s.sprites[pending.id] = s.sprites[pending.id] or {}
+        s.sprites[pending.id][pending.shiny and "shiny" or "normal"] = false
+      end
     end
   end
 end
@@ -110,7 +114,6 @@ end
 local function changeSelection(s, id)
   if not s.byId[id] then return end
   s.selected = id
-  s.sprite, s.spriteFor = nil, nil
 end
 
 local GENERATION_RANGES = {
@@ -156,7 +159,6 @@ local function updateCaught(s, shinyTab)
   end
   s.collection = Collection.load()
   s.collectionRevision = Collection.revision()
-  s.sprite, s.spriteFor = nil, nil
 end
 
 function PokedexPanel.draw(imp, x, y, w, h, m)
@@ -165,17 +167,16 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
   if s.collectionRevision ~= revision then
     s.collection = Collection.load()
     s.collectionRevision = revision
-    s.sprite, s.spriteFor = nil, nil
+    s.sprites = s.sprites or {}
   end
   loadSpecies(s)
   pumpSpecies(s)
   pumpSprite(s)
   local top, gap = y, math.floor(10 * m.s)
-  local shinyTab = imp.tab == "shinydex"
-  local count = progress(s, shinyTab)
+  local count, shinyCount = progress(s, false), progress(s, true)
   local total = #s.species > 0 and #s.species or 1025
-  Kit.textBold("button", shinyTab and "SHINY POKÉDEX" or "NATIONAL POKÉDEX", x, y, PAL.heading)
-  Kit.textRight("small", ("%d / %d caught"):format(count, total), x + w, y + 2 * m.s, PAL.muted)
+  Kit.textBold("button", "NATIONAL POKÉDEX", x, y, PAL.heading)
+  Kit.textRight("small", ("%d caught  |  %d shiny"):format(count, shinyCount), x + w, y + 2 * m.s, PAL.muted)
   y = y + Kit.textHeight("button") + gap
 
   local searchH = math.max(Kit.tapMin(), 34 * m.s)
@@ -246,8 +247,7 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
     local yy = listTop + (i - 1) * (rowH + rowGap)
     local active = entry.id == s.selected
     local c = s.collection[entry.id]
-    local marker = shinyTab and (c and c.shiny and " ★" or "")
-      or (c and c.caught and " ✓" or "")
+    local marker = c and c.shiny and " ★" or (c and c.caught and " ✓" or "")
     local labelText = ("#%04d  %s%s"):format(entry.id, entry.name, marker)
     local clicked = Kit.button(listX + 5 * m.s, yy, listW - 10 * m.s, rowH, labelText, {
       id = "pokedex-result-" .. tostring(entry.id), face = "tab", font = "small", active = active,
@@ -263,40 +263,54 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
 
   local caught = s.collection[s.selected] and s.collection[s.selected].caught or false
   local shinyCaught = s.collection[s.selected] and s.collection[s.selected].shiny or false
-  local spriteShiny = shinyTab
-  local expected = current and (current.id .. (spriteShiny and ":shiny" or ":normal"))
-  if current and s.spriteFor ~= expected then requestSprite(s, spriteShiny) end
+  if current then
+    requestSprite(s, false)
+    requestSprite(s, true)
+  end
+  local pair = s.sprites[s.selected] or {}
+  local normalSprite, shinySprite = pair.normal, pair.shiny
   local titleY = y + 10 * m.s
   Kit.textCenterBold("small", current and ("#%04d  %s"):format(current.id, current.name) or "Pokémon",
     detailX + 5 * m.s, titleY, detailW - 10 * m.s, PAL.heading)
-  -- Keep the preview compact and anchored in the detail card. The list on
-  -- the left has its own scroll clip; this fixed-height preview never scrolls.
-  local spriteAreaY = titleY + 24 * m.s
-  local spriteAreaH = math.min(156 * m.s, math.max(40 * m.s, bodyH - 110 * m.s))
-  local spriteSize = math.min(spriteAreaH - 8 * m.s, detailW - 24 * m.s, 144 * m.s)
-  if s.sprite then
-    local iw, ih = s.sprite:getDimensions()
-    local scale = math.min(spriteSize / iw, spriteSize / ih)
-    local visible = shinyTab and shinyCaught or (not shinyTab and caught)
-    local alpha = visible and 1 or 0.10
-    love.graphics.setColor(1, 1, 1, alpha)
-    love.graphics.draw(s.sprite, detailX + (detailW - iw * scale) / 2,
-      spriteAreaY + (spriteAreaH - ih * scale) / 2, 0, scale, scale)
-    love.graphics.setColor(1, 1, 1, 1)
-  elseif s.spriteJob then
-    Kit.textCenter("micro", "Loading sprite...", detailX, spriteAreaY + spriteAreaH * 0.45, detailW, PAL.muted)
-  else
-    Kit.textCenter("micro", "Sprite unavailable", detailX, spriteAreaY + spriteAreaH * 0.45, detailW, PAL.muted)
+  -- Both previews stay fixed in the detail card while only the species list scrolls.
+  local spriteAreaY = titleY + 28 * m.s
+  local spriteAreaH = math.min(150 * m.s, math.max(40 * m.s, bodyH - 112 * m.s))
+  local spriteSize = math.min(spriteAreaH - 8 * m.s, (detailW - 36 * m.s) / 2, 112 * m.s)
+  local centerY = spriteAreaY + spriteAreaH / 2
+  local centers = { detailX + detailW * 0.28, detailX + detailW * 0.72 }
+  local sprites = { normalSprite, shinySprite }
+  local labels = { "NORMAL", "SHINY" }
+  local visible = { caught, shinyCaught }
+  for i = 1, 2 do
+    local img = sprites[i]
+    if img and img ~= false then
+      local iw, ih = img:getDimensions()
+      local scale = math.min(spriteSize / iw, spriteSize / ih)
+      love.graphics.setColor(1, 1, 1, visible[i] and 1 or 0.10)
+      love.graphics.draw(img, centers[i] - iw * scale / 2, centerY - ih * scale / 2, 0, scale, scale)
+      love.graphics.setColor(1, 1, 1, 1)
+    else
+      Kit.textCenter("micro", "Loading...", centers[i] - spriteSize / 2,
+        centerY - 5 * m.s, spriteSize, PAL.muted)
+    end
+    Kit.textCenter("micro", labels[i], centers[i] - spriteSize / 2,
+      spriteAreaY + spriteAreaH + 2 * m.s, spriteSize, PAL.muted)
   end
   local buttonY = y + bodyH - m.btnH - 8 * m.s
-  LV.btn(imp, detailX + 8 * m.s, buttonY, detailW - 16 * m.s, m.btnH,
-    "pokedex-caught", shinyTab and (shinyCaught and "Unmark shiny" or "Mark shiny")
-      or (caught and "Unmark caught" or "Mark caught"), {
-      face = "primary", font = "small", active = shinyTab and shinyCaught or caught,
-      action = function() updateCaught(s, shinyTab) end,
+  local buttonGap = 6 * m.s
+  local buttonW = (detailW - 20 * m.s - buttonGap) / 2
+  LV.btn(imp, detailX + 8 * m.s, buttonY, buttonW, m.btnH,
+    "pokedex-caught", caught and "Unmark caught" or "Mark caught", {
+      face = "primary", font = "small", active = caught,
+      action = function() updateCaught(s, false) end,
     })
-  Kit.textCenter("micro", shinyTab and "Shiny collection" or "Pokémon collection",
-    detailX, buttonY - 16 * m.s, detailW, PAL.muted)
+  LV.btn(imp, detailX + 8 * m.s + buttonW + buttonGap, buttonY, buttonW, m.btnH,
+    "pokedex-shiny", shinyCaught and "Unmark shiny" or "Mark shiny", {
+      face = "primary", font = "small", active = shinyCaught,
+      action = function() updateCaught(s, true) end,
+    })
+  Kit.textCenter("micro", "Collection status", detailX,
+    buttonY - 16 * m.s, detailW, PAL.muted)
   Kit.text("micro", (#rows .. (s.query ~= "" and " search results" or " Pokémon in National Dex")),
     listX + 4 * m.s, y + bodyH + 4 * m.s, PAL.muted)
   return y - top + bodyH + 24 * m.s
