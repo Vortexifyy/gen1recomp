@@ -4477,10 +4477,38 @@ function Battle.runToEnd()
   return Battle.getResult()
 end
 
+local function draw_encounter_counter(st, w, h)
+  if not st or not st.wild or not st.session then return end
+  local Options = require("src.core.game3.options")
+  local options = Options.ensure(st.session)
+  if options.encounterCounter == false then return end
+  local count = math.max(0, math.floor(tonumber(options.encounterCount) or 0))
+  local label = "ENCOUNTERS " .. tostring(count)
+  local g = love.graphics
+  if not (g and g.print and g.rectangle and g.getFont) then return end
+
+  -- Compact, translucent badge in the upper-right of wild battles. Drawing
+  -- after the battle UI keeps it legible without changing the battle layout.
+  g.push("all")
+  local font = g.getFont()
+  local textW = font and font.getWidth and font:getWidth(label) or (#label * 5)
+  local textH = font and font.getHeight and font:getHeight() or 8
+  local padX, padY = 4, 2
+  local badgeW, badgeH = textW + padX * 2, textH + padY * 2
+  local x = math.max(2, (tonumber(w) or 160) - badgeW - 4)
+  local y = 4
+  g.setColor(0, 0, 0, 0.68)
+  g.rectangle("fill", x, y, badgeW, badgeH)
+  g.setColor(1, 1, 1, 0.95)
+  g.print(label, x + padX, y + padY)
+  g.pop()
+end
+
 function Battle.draw(_game, w, h)
   if not Battle._active then return end
   Ui.draw(w, h)
   local st = Battle._st
+  draw_encounter_counter(st, w, h)
   if st and st.facility and st.facility.draw then st.facility:draw(st) end
 end
 
