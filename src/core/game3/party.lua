@@ -265,6 +265,9 @@ function Party.giveMon(session, species, level, nickname, opts)
   local held = opts and tonumber(opts.heldItem) or 0
   if held ~= 0 then mon.item, mon.heldItem = held, held end
   Pokemon.applyStats(mon)
+  -- Decide and store shiny status at creation time so later odds changes
+  -- cannot retroactively change this Pokemon.
+  Pokemon.isShiny(mon)
 
   local code, boxId, slotIdx
   if #session.party < 6 then
