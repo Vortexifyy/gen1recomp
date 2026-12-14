@@ -219,10 +219,13 @@ local function prepareRenderer(game, kind)
   Renderer:setUISize(Display.W, Display.H)
   local opts = (game and game.options) or {}
   Renderer.uiCentered = (opts.uiLayout ~= "dynamic")
-  -- Sapphire/Ruby/other GBA title + battle scenes use the native 240x160
-  -- framebuffer. Stretch only those opaque scenes to the widescreen viewport;
-  -- the overworld already has its own expanded world renderer.
-  Renderer.uiStretch = (kind == "battle" or kind == "boot" or kind == "quest")
+  -- Keep the native GBA scene proportions for battles and boot screens.
+  -- The starter picker is a separate full-screen UI-only layer, so include it
+  -- explicitly; it does not pass through the boot/battle presentation path.
+  local Stack = package.loaded["src.ui.game3.stack"]
+  local starterPicker = Stack and Stack.has and Stack.has("starter_choose")
+  Renderer.uiWideScene = (kind == "battle" or kind == "boot" or kind == "quest"
+    or starterPicker == true)
   Renderer.uiFill = false
   Renderer.uiWorldHold = false
   Renderer.battleDim = nil
