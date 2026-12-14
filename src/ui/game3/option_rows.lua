@@ -109,13 +109,13 @@ local function buildRows(ctx, skip)
   add({
     id = "encounterCounter", label = Strings("ENCOUNTER COUNTER"),
     value = function(c)
-      local o = cart(c)
-      local count = math.max(0, math.floor(tonumber(o.encounterCount) or 0))
-      return Strings(o.encounterCounter == false and "OFF" or "ON") .. "  " .. tostring(count)
+      local count, enabled = require("src.core.game3.encounter_counter").get(c.session)
+      return Strings(enabled and "ON" or "OFF") .. "  " .. tostring(count)
     end,
     step = function(c)
-      local o = cart(c)
-      o.encounterCounter = (o.encounterCounter == false)
+      local Counter = require("src.core.game3.encounter_counter")
+      local _, enabled = Counter.get(c.session)
+      Counter.setEnabled(c.session, not enabled)
       return true
     end,
   })
@@ -123,24 +123,24 @@ local function buildRows(ctx, skip)
   add({
     id = "resetEncounterCounter", label = Strings("RESET ENCOUNTERS"),
     value = function(c)
-      local count = math.max(0, math.floor(tonumber(cart(c).encounterCount) or 0))
+      local count = require("src.core.game3.encounter_counter").get(c.session)
       return tostring(count)
     end,
     activate = function(c)
-      cart(c).encounterCount = 0
+      require("src.core.game3.encounter_counter").setCount(c.session, 0)
     end,
   })
 
   add({
     id = "setEncounterCounter", label = Strings("SET ENCOUNTERS"),
     value = function(c)
-      local count = math.max(0, math.floor(tonumber(cart(c).encounterCount) or 0))
+      local count = require("src.core.game3.encounter_counter").get(c.session)
       return tostring(count)
     end,
     step = function(c, dir)
-      local o = cart(c)
-      local count = math.max(0, math.floor(tonumber(o.encounterCount) or 0))
-      o.encounterCount = math.max(0, count + (dir < 0 and -1 or 1))
+      local Counter = require("src.core.game3.encounter_counter")
+      local count = Counter.get(c.session)
+      Counter.setCount(c.session, count + (dir < 0 and -1 or 1))
       return true
     end,
   })
