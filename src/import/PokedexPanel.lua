@@ -269,9 +269,11 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
   local titleY = y + 10 * m.s
   Kit.textCenterBold("small", current and ("#%04d  %s"):format(current.id, current.name) or "Pokémon",
     detailX + 5 * m.s, titleY, detailW - 10 * m.s, PAL.heading)
+  -- Keep the preview compact and anchored in the detail card. The list on
+  -- the left has its own scroll clip; this fixed-height preview never scrolls.
   local spriteAreaY = titleY + 24 * m.s
-  local spriteAreaH = math.max(40 * m.s, bodyH - 110 * m.s)
-  local spriteSize = math.min(spriteAreaH - 8 * m.s, detailW - 24 * m.s, 220 * m.s)
+  local spriteAreaH = math.min(156 * m.s, math.max(40 * m.s, bodyH - 110 * m.s))
+  local spriteSize = math.min(spriteAreaH - 8 * m.s, detailW - 24 * m.s, 144 * m.s)
   if s.sprite then
     local iw, ih = s.sprite:getDimensions()
     local scale = math.min(spriteSize / iw, spriteSize / ih)
