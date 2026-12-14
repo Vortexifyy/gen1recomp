@@ -1529,10 +1529,10 @@ function Pokemon.isShiny(mon)
   -- Shiny status is determined when this Pokemon is first checked, then stored
   -- on the individual mon. Changing the shiny-rate option must never
   -- retroactively change Pokemon that are already owned or in an encounter.
-  if mon.isShiny ~= nil then return not not mon.isShiny end
-  -- Pokémon already present in older saves have no locked shiny result.
-  -- Treat those as original-game Pokémon (1/8192), never using the current
-  -- custom odds retroactively. New generated Pokémon opt in explicitly.
+  if mon.isShiny ~= nil and mon.shinyRateLocked then return not not mon.isShiny end
+  -- Pokémon already present in older saves may have been incorrectly cached
+  -- using custom odds by an earlier version. Re-evaluate every unlocked mon
+  -- with original-game odds, then preserve that result. New mons opt in.
   local denominator = mon.shinyRateLocked and shinyDenominator() or 8192
   local shiny
   if not ModRuntime.wantsHook("shiny.roll") then
