@@ -275,7 +275,8 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
   if s.sprite then
     local iw, ih = s.sprite:getDimensions()
     local scale = math.min(spriteSize / iw, spriteSize / ih)
-    local alpha = (shinyTab and shinyCaught or caught) and 1 or 0.10
+    local visible = shinyTab and shinyCaught or (not shinyTab and caught)
+    local alpha = visible and 1 or 0.10
     love.graphics.setColor(1, 1, 1, alpha)
     love.graphics.draw(s.sprite, detailX + (detailW - iw * scale) / 2,
       spriteAreaY + (spriteAreaH - ih * scale) / 2, 0, scale, scale)
