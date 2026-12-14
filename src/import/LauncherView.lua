@@ -1649,7 +1649,6 @@ local HEADER_TABS = {
   { id = "online", key = "tab-online", glyph = true, beta = true },
   { id = "skins", key = "tab-skins", glyph = true, beta = true },
   { id = "pokedex", key = "tab-pokedex" },
-  { id = "shinydex", key = "tab-shinydex" },
 }
 
 LauncherView.HEADER_TABS = HEADER_TABS
@@ -1667,9 +1666,9 @@ local function overlayBeta(tx, ty, w, tabH, m)
 end
 
 local TAB_ICONS = { box = "package", mods = "puzzle", online = "globe",
-  skins = "paintbrush", pokedex = "book-open", shinydex = "sparkles" }
+  skins = "paintbrush", pokedex = "book-open" }
 local TAB_LABELS = { box = "BOX", mods = "MODS", online = "ONLINE",
-  skins = "SKINS", pokedex = "POKÉDEX", shinydex = "SHINY DEX" }
+  skins = "SKINS", pokedex = "POKÉDEX" }
 for _, t in ipairs(HEADER_TABS) do
   t.opts = { face = "tab", font = "tab", icon = TAB_ICONS[t.id], iconScale = t.id == "box" and 1.15 or nil }
 end
@@ -7010,7 +7009,7 @@ local function buildTabPanel(imp, x, y, w, availH, budgetH, m)
   elseif imp.tab == "online" then
     return require("src.import.OnlinePanel")
       .buildOnlinePanel(imp, x, y, w, budgetH, m)
-  elseif imp.tab == "pokedex" or imp.tab == "shinydex" then
+  elseif imp.tab == "pokedex" then
     return require("src.import.PokedexPanel").draw(imp, x, y, w, budgetH, m)
   end
   return buildGamePanel(imp, x, y, w, availH, m, imp.tab, budgetH)
@@ -7026,7 +7025,7 @@ local function drawTabLayer(imp, tabId, x, contentY, w, viewH, availH, m, dx)
     love.graphics.translate(dx, 0)
   end
   local navFirst = Kit._navN or 0
-  local isDex = tabId == "pokedex" or tabId == "shinydex"
+  local isDex = tabId == "pokedex"
   -- The Pokédex owns its own list scrolling. Keep its outer launcher panel
   -- pinned to the viewport so the detail/sprite card never moves with it.
   if isDex then
