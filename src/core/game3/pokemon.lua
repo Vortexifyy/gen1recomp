@@ -1530,9 +1530,13 @@ function Pokemon.isShiny(mon)
   -- on the individual mon. Changing the shiny-rate option must never
   -- retroactively change Pokemon that are already owned or in an encounter.
   if mon.isShiny ~= nil then return not not mon.isShiny end
+  -- Pokémon already present in older saves have no locked shiny result.
+  -- Treat those as original-game Pokémon (1/8192), never using the current
+  -- custom odds retroactively. New generated Pokémon opt in explicitly.
+  local denominator = mon.shinyRateLocked and shinyDenominator() or 8192
   local shiny
   if not ModRuntime.wantsHook("shiny.roll") then
-    shiny = native_shiny(mon.personality, mon.otId or mon.trainerId, mon.otSecretId, shinyDenominator())
+    shiny = native_shiny(mon.personality, mon.otId or mon.trainerId, mon.otSecretId, denominator)
   else
     local species = Pokemon.speciesOf(mon)
     local ivs
@@ -1541,7 +1545,7 @@ function Pokemon.isShiny(mon)
       for k, v in pairs(mon.ivs) do ivs[k] = v end
     end
     shiny = ModRuntime.call("shiny.roll", function(c)
-      return native_shiny(c.personality, c.otId, c.otSecretId, shinyDenominator())
+      return native_shiny(c.personality, c.otId, c.otSecretId, denominator)
     end, { species = species, def = species_hook_def(species, Pokemon.speciesMeta(species)),
            level = mon.level, personality = mon.personality, ivs = ivs,
            otId = mon.otId or mon.trainerId, otSecretId = mon.otSecretId })
