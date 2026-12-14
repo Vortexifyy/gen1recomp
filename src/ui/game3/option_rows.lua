@@ -120,6 +120,17 @@ local function buildRows(ctx, skip)
     end,
   })
 
+  add({
+    id = "resetEncounterCounter", label = Strings("RESET ENCOUNTERS"),
+    value = function(c)
+      local count = math.max(0, math.floor(tonumber(cart(c).encounterCount) or 0))
+      return tostring(count)
+    end,
+    activate = function(c)
+      cart(c).encounterCount = 0
+    end,
+  })
+
   addCart("sound", function() return {
       id = "sound", label = cartName(3),
       value = function(c) return cartLabel(c, "sound", "sSoundOptions") end,
