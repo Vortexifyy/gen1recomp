@@ -285,7 +285,10 @@ end
 local quads = {}
 
 local function frameQuad(img, entry, frame)
-  local key = tostring(img) .. ":" .. frame
+  -- Pokeball and hand frames share the same atlas image but have different
+  -- dimensions. Include the frame geometry in the cache key: sharing a quad
+  -- based only on image + frame can crop one sprite using the other's bounds.
+  local key = table.concat({ tostring(img), frame, entry.w, entry.h }, ":")
   local q = quads[key]
   if not q then
     q = love.graphics.newQuad(0, frame * entry.h, entry.w, entry.h, img:getDimensions())
