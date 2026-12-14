@@ -177,7 +177,7 @@ end
 -- render.compose hands its hook.  Callable during the world pass: nothing here
 -- depends on what the UI pass has drawn.
 function Renderer:worldContext()
-  local R = self:frameRects()
+  local R = self:frameRects(generation)
   return {
     renderer = self, rects = R,
     worldCanvas = self.worldCanvas, uiCanvas = self.canvas, worldActive = true,
@@ -914,7 +914,7 @@ end
 -- scissored through the shade-remap shader, later zones on top.
 -- When ShaderFX is active the composite is drawn into presentCanvas and
 -- presented through the shader chain as a final pass.
-function Renderer:frameRects()
+function Renderer:frameRects(generation)
   local ww, wh, pw, ph, dpiX, dpiY, vx, vy, cut = displayMetrics()
   local r = {
     ww = ww, wh = wh, pw = pw, ph = ph, dpiX = dpiX, dpiY = dpiY,
@@ -970,6 +970,22 @@ function Renderer:frameRects()
     end
   end
   r.uoy = uoyPx / dpiY
+
+  -- Game Boy Advance scenes are authored at 240x160, but unlike the
+  -- overworld they do not have a wider world canvas to fill a widescreen
+  -- window. For the Game3 boot/title and battle presentation, map the native
+  -- frame across the full safe viewport. Keep this opt-in and generation-
+  -- scoped so Gen1/2 and ordinary Game3 field rendering are unchanged.
+  if self.uiStretch and generation == 3 then
+    local stretchX = pw / uiw
+    local stretchY = ph / uih
+    r.Up = math.min(stretchX, stretchY)
+    r.Ux, r.Uy = stretchX / dpiX, stretchY / dpiY
+    r.uvpw, r.uvph = uiw * r.Ux, uih * r.Uy
+    r.uox, r.uoy = vx / dpiX, vy / dpiY
+    r.ox, r.oy = r.uox, r.uoy
+    r.vpw, r.vph = r.uvpw, r.uvph
+  end
   return r
 end
 
