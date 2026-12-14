@@ -1502,13 +1502,8 @@ local function shinyDenominator()
   local version = session and session.version
   if version ~= "ruby" and version ~= "sapphire" then return 8192 end
   local options = session and session.options
-  local denominator = type(options) == "table" and tonumber(options.shinyRate) or nil
-  if denominator == 4096 or denominator == 2048 or denominator == 1024
-      or denominator == 512 or denominator == 256 or denominator == 128
-      or denominator == 64 or denominator == 1 then
-    return denominator
-  end
-  return 8192
+  -- Ruby and Sapphire use the single supported custom rate.
+  return 512
 end
 
 local function native_shiny(personality, otId, otSecretId, denominator)
