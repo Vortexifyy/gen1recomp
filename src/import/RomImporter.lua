@@ -6678,7 +6678,7 @@ function RomImporter:fileUrl(path)
 end
 
 function RomImporter:keypressed(key)
-  if (self.tab == "pokedex" or self.tab == "shinydex")
+  if (self.tab == "pokedex")
       and require("src.import.PokedexPanel").keypressed(self, key) then return end
   if Transition.active() then return end
   if self._hostPick then return end
@@ -7740,7 +7740,7 @@ function RomImporter:_commitRename()
 end
 
 function RomImporter:textinput(text)
-  if self.tab == "pokedex" or self.tab == "shinydex" then
+  if self.tab == "pokedex" then
     if require("src.import.PokedexPanel").textinput(self, text) then return end
   end
   if self._hostPick then return end
