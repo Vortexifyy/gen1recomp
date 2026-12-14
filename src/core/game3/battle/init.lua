@@ -662,14 +662,11 @@ function Battle.start(opts)
     local session = opts.session
       or (Runtime and Runtime.getSession and Runtime.getSession())
     st.session = session
-    -- Keep a persistent shiny-hunt count in the game's saved options block.
+    -- Persist each eligible wild encounter immediately, independently of
+    -- the cartridge save, so a soft reset or closing the game cannot roll it back.
     if session and opts.wild and not linkBattle and not opts.oldManTutorial
         and not opts.pokedude and not opts.pyramid and not opts.pike then
-      local Options = require("src.core.game3.options")
-      local huntOptions = Options.ensure(session)
-      if huntOptions.encounterCounter ~= false then
-        huntOptions.encounterCount = math.max(0, math.floor(tonumber(huntOptions.encounterCount) or 0)) + 1
-      end
+      require("src.core.game3.encounter_counter").increment(session)
     end
     st.enigmaBerries = opts.enigmaBerries
     require("src.core.game3.battle.held_items").installEnigmaState(st)
@@ -4479,10 +4476,9 @@ end
 
 local function draw_encounter_counter(st, w, h)
   if not st or not st.wild or not st.session then return end
-  local Options = require("src.core.game3.options")
-  local options = Options.ensure(st.session)
-  if options.encounterCounter == false then return end
-  local count = math.max(0, math.floor(tonumber(options.encounterCount) or 0))
+  local Counter = require("src.core.game3.encounter_counter")
+  local count, enabled = Counter.get(st.session)
+  if not enabled then return end
   local label = "ENCOUNTERS " .. tostring(count)
   local g = love.graphics
   if not (g and g.print and g.rectangle and g.getFont) then return end
