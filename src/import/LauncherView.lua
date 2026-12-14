@@ -7026,8 +7026,17 @@ local function drawTabLayer(imp, tabId, x, contentY, w, viewH, availH, m, dx)
     love.graphics.translate(dx, 0)
   end
   local navFirst = Kit._navN or 0
+  local isDex = tabId == "pokedex" or tabId == "shinydex"
+  -- The Pokédex owns its own list scrolling. Keep its outer launcher panel
+  -- pinned to the viewport so the detail/sprite card never moves with it.
+  if isDex then
+    at = 0
+    maxAt = 0
+  end
   local py = Kit.scrollBegin(x, contentY, w, viewH, at, maxAt)
-  local budgetH = math.floor(availH * (1 + PANEL_OVERSCAN))
+  local budgetH = isDex
+    and math.max(0, viewH - trustHeight(m) - 45 * m.s)
+    or math.floor(availH * (1 + PANEL_OVERSCAN))
   local panelW = math.max(0, w - Kit.scrollGutter(m.s))
   local contentH = buildTabPanel(imp, x, py + 5, panelW, availH - 5, budgetH - 5, m)
   local trustH = trustHeight(m)
