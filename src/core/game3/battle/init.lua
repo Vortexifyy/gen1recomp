@@ -689,6 +689,10 @@ function Battle.start(opts)
       local Catching = require("src.core.game3.battle.catching")
       wildMon.otId = otId
       wildMon.otSecretId = Catching.playerSecretId(session)
+      -- Wild Pokémon are newly generated encounters. Lock their shiny result
+      -- now, after assigning the player's trainer IDs, using the active odds.
+      wildMon.shinyRateLocked = true
+      Pokemon.isShiny(wildMon)
     end
   end
   Anim.reset({ headless = opts.headless, double = st.double })
