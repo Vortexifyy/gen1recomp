@@ -219,6 +219,10 @@ local function prepareRenderer(game, kind)
   Renderer:setUISize(Display.W, Display.H)
   local opts = (game and game.options) or {}
   Renderer.uiCentered = (opts.uiLayout ~= "dynamic")
+  -- Sapphire/Ruby/other GBA title + battle scenes use the native 240x160
+  -- framebuffer. Stretch only those opaque scenes to the widescreen viewport;
+  -- the overworld already has its own expanded world renderer.
+  Renderer.uiStretch = (kind == "battle" or kind == "boot" or kind == "quest")
   Renderer.uiFill = false
   Renderer.uiWorldHold = false
   Renderer.battleDim = nil
