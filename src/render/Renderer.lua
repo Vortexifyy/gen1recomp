@@ -914,7 +914,7 @@ end
 -- scissored through the shade-remap shader, later zones on top.
 -- When ShaderFX is active the composite is drawn into presentCanvas and
 -- presented through the shader chain as a final pass.
-function Renderer:frameRects()
+function Renderer:frameRects(generation)
   local ww, wh, pw, ph, dpiX, dpiY, vx, vy, cut = displayMetrics()
   local r = {
     ww = ww, wh = wh, pw = pw, ph = ph, dpiX = dpiX, dpiY = dpiY,
@@ -970,6 +970,22 @@ function Renderer:frameRects()
     end
   end
   r.uoy = uoyPx / dpiY
+
+  -- Opt-in presentation for native Game Boy Advance full-screen scenes.
+  -- Keep it generation-scoped so Gen1/2 and normal field rendering are unchanged.
+  if self.uiWideScene and generation == 3 then
+    -- Preserve the GBA's 3:2 pixel aspect ratio. Fit and center the native
+    -- frame in the safe viewport; do not distort sprites, text, or UI.
+    local scale = math.min(pw / uiw, ph / uih)
+    r.Up = scale
+    r.Ux, r.Uy = scale / dpiX, scale / dpiY
+    r.uvpw, r.uvph = uiw * r.Ux, uih * r.Uy
+    local centeredX = vx + math.floor((pw - uiw * scale) / 2)
+    local centeredY = vy + math.floor((ph - uih * scale) / 2)
+    r.uox, r.uoy = centeredX / dpiX, centeredY / dpiY
+    r.ox, r.oy = r.uox, r.uoy
+    r.vpw, r.vph = r.uvpw, r.uvph
+  end
   return r
 end
 
