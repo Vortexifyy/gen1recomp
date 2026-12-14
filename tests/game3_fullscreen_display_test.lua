@@ -63,6 +63,7 @@ local mod = { draw = noop }
 Stack.clear()
 local transparent, world = frame()
 check(transparent == true and world and fieldDraws == 1, "bare field: transparent UI plane over the world pass")
+check(Renderer.uiWideScene == false, "ordinary field does not use the wide-scene presentation")
 
 Stack.push("start", mod, { hideBelow = true })
 transparent, world = frame()
@@ -91,7 +92,14 @@ Stack.push("trainer", mod, { hideBelow = true, fullscreen = true })
 battle = true
 transparent, world = frame()
 check(transparent == false and not world, "battle keeps its own path")
+check(Renderer.uiWideScene == true, "battle enables native-ratio widescreen presentation")
 battle = false
+Stack.clear()
+
+Stack.push("starter_choose", mod, { hideBelow = true, fullscreen = true })
+transparent, world = frame()
+check(transparent == false and not world, "starter picker uses the full-screen UI-only path")
+check(Renderer.uiWideScene == true, "starter picker enables native-ratio widescreen presentation")
 Stack.clear()
 
 for _, spec in ipairs({
