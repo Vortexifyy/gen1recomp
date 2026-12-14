@@ -95,24 +95,12 @@ local function buildRows(ctx, skip)
   -- options block and is therefore saved with that game's settings.
   local version = ctx.session and ctx.session.version
   if version == "ruby" or version == "sapphire" then
-    local SHINY_RATES = { 8192, 4096, 2048, 1024, 512, 256, 128, 64, 1 }
-    local function shinyRate(c)
-      local current = tonumber(cart(c).shinyRate) or 8192
-      for i, odds in ipairs(SHINY_RATES) do
-        if odds == current then return i end
-      end
-      return 1
-    end
     add({
       id = "shinyRate", label = Strings("SHINY RATE"),
-      value = function(c)
-        local odds = SHINY_RATES[shinyRate(c)]
-        return odds == 1 and "1/1" or ("1/" .. tostring(odds))
-      end,
-      step = function(c, dir)
-        local index = shinyRate(c)
-        index = ((index - 1 + (dir < 0 and -1 or 1)) % #SHINY_RATES) + 1
-        cart(c).shinyRate = SHINY_RATES[index]
+      value = function() return "1/512" end,
+      step = function(c)
+        -- Keep the setting fixed at the only supported rate.
+        cart(c).shinyRate = 512
         return true
       end,
     })
