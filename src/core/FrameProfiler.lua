@@ -398,6 +398,23 @@ function FrameProfiler.draw()
     lines[#lines + 1] = ("draws %d  canvas %d"):format(gfx.drawcalls, gfx.canvasswitches)
     lines[#lines + 1] = ("tex %.1f MB"):format(gfx.texturememory / (1024 * 1024))
     lines[#lines + 1] = ("spikes >16ms: %d  >33ms: %d"):format(over16, over33)
+    -- Keep the worst recorded hitch visible in the compact overlay. The
+    -- rolling frame p95 can hide a rare multi-second stall once it ages out
+    -- of the 120-frame window; this identifies which measured section owned it.
+    local worstSpike = spikes[1]
+    if worstSpike then
+      local parts = {}
+      for _, entry in ipairs(worstSpike.secs) do
+        parts[#parts + 1] = { name = entry[1], ms = entry[2] }
+      end
+      table.sort(parts, function(a, b) return a.ms > b.ms end)
+      local detail = {}
+      for i = 1, math.min(3, #parts) do
+        detail[#detail + 1] = ("%s %.0fms"):format(parts[i].name, parts[i].ms)
+      end
+      lines[#lines + 1] = ("worst spike %.0fms %s"):format(
+        worstSpike.total, #detail > 0 and table.concat(detail, " / ") or "(unattributed)")
+    end
     overlayText = table.concat(lines, "\n")
     local font, w = g.getFont(), 0
     for _, line in ipairs(lines) do
