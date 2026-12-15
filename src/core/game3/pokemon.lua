@@ -1495,19 +1495,13 @@ function Pokemon.picBaseSpecies(species)
 end
 
 local function shinyDenominator()
-  -- The live Gen 3 session's options table is bound to its per-game save
-  -- options block by Options.bind. Outside gameplay, retain vanilla odds.
+  -- Ruby and Sapphire use the verified custom 1/512 rate. Other games
+  -- retain the original Gen 3 odds.
   local gameRuntime = package.loaded["src.core.game3.runtime"]
   local session = gameRuntime and gameRuntime.getSession and gameRuntime.getSession()
   local version = session and session.version
-  if version ~= "ruby" and version ~= "sapphire" then return 8192 end
-  local options = session and session.options
-  -- Ruby and Sapphire expose temporary test rates in the Options menu.
-  local rate = options and tonumber(options.shinyRate) or 512
-  local allowed = { [512] = true, [128] = true, [64] = true,
-    [32] = true, [16] = true, [1] = true }
-  if allowed[rate] then return rate end
-  return 512
+  if version == "ruby" or version == "sapphire" then return 512 end
+  return 8192
 end
 
 local function native_shiny(personality, otId, otSecretId, denominator)
