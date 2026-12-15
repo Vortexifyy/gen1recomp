@@ -91,30 +91,12 @@ local function buildRows(ctx, skip)
       step = function(c, dir) return cartCycle(c, "battleStyle", 2, dir) end,
     } end)
 
-  -- Temporary Ruby/Sapphire shiny-rate test choices.
+  -- Ruby/Sapphire use the verified custom 1/512 shiny rate.
   local version = ctx.session and ctx.session.version
   if version == "ruby" or version == "sapphire" then
-    local SHINY_RATES = { 512, 128, 64, 32, 16, 1 }
     add({
       id = "shinyRate", label = Strings("SHINY RATE"),
-      value = function(c)
-        local rate = tonumber(cart(c).shinyRate) or 512
-        for _, denominator in ipairs(SHINY_RATES) do
-          if rate == denominator then return "1/" .. tostring(denominator) end
-        end
-        return "1/512"
-      end,
-      step = function(c, dir)
-        local o = cart(c)
-        local current = tonumber(o.shinyRate) or 512
-        local index = 1
-        for i, denominator in ipairs(SHINY_RATES) do
-          if current == denominator then index = i break end
-        end
-        index = ((index - 1 + ((dir or 1) < 0 and -1 or 1)) % #SHINY_RATES) + 1
-        o.shinyRate = SHINY_RATES[index]
-        return true
-      end,
+      value = function() return "1/512" end,
     })
   end
 
