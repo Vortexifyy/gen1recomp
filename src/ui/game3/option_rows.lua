@@ -91,16 +91,28 @@ local function buildRows(ctx, skip)
       step = function(c, dir) return cartCycle(c, "battleStyle", 2, dir) end,
     } end)
 
-  -- Ruby and Sapphire only: the option is stored in each game's existing
-  -- options block and is therefore saved with that game's settings.
+  -- Temporary Ruby/Sapphire shiny-rate test choices.
   local version = ctx.session and ctx.session.version
   if version == "ruby" or version == "sapphire" then
+    local SHINY_RATES = { 512, 128, 64, 32, 16, 1 }
     add({
       id = "shinyRate", label = Strings("SHINY RATE"),
-      value = function() return "1/512" end,
-      step = function(c)
-        -- Keep the setting fixed at the only supported rate.
-        cart(c).shinyRate = 512
+      value = function(c)
+        local rate = tonumber(cart(c).shinyRate) or 512
+        for _, denominator in ipairs(SHINY_RATES) do
+          if rate == denominator then return "1/" .. tostring(denominator) end
+        end
+        return "1/512"
+      end,
+      step = function(c, dir)
+        local o = cart(c)
+        local current = tonumber(o.shinyRate) or 512
+        local index = 1
+        for i, denominator in ipairs(SHINY_RATES) do
+          if current == denominator then index = i break end
+        end
+        index = ((index - 1 + ((dir or 1) < 0 and -1 or 1)) % #SHINY_RATES) + 1
+        o.shinyRate = SHINY_RATES[index]
         return true
       end,
     })
