@@ -1502,7 +1502,11 @@ local function shinyDenominator()
   local version = session and session.version
   if version ~= "ruby" and version ~= "sapphire" then return 8192 end
   local options = session and session.options
-  -- Ruby and Sapphire use the single supported custom rate.
+  -- Ruby and Sapphire expose temporary test rates in the Options menu.
+  local rate = options and tonumber(options.shinyRate) or 512
+  local allowed = { [512] = true, [128] = true, [64] = true,
+    [32] = true, [16] = true, [1] = true }
+  if allowed[rate] then return rate end
   return 512
 end
 
