@@ -1527,6 +1527,9 @@ function Pokemon.isShiny(mon)
   -- using custom odds by an earlier version. Re-evaluate every unlocked mon
   -- with original-game odds, then preserve that result. New mons opt in.
   local denominator = mon.shinyRateLocked and shinyDenominator() or 8192
+  -- Exposed only for the temporary shiny RNG diagnostic in Party.giveMon.
+  mon._shinyDiagnosticDenominator = denominator
+  mon._shinyDiagnosticThreshold = math.floor(65536 / denominator)
   local shiny
   if not ModRuntime.wantsHook("shiny.roll") then
     shiny = native_shiny(mon.personality, mon.otId or mon.trainerId, mon.otSecretId, denominator)
