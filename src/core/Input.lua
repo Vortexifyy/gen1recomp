@@ -244,6 +244,7 @@ function Input:reset()
   self.rightStickOwner = nil
   self.hatDirs = {}
   self.triggerHeld = {}
+  self.softResetStickHeld = false
   self.captureArmed = false
   self.captureEvents = nil
   self.aliases = nil
@@ -573,6 +574,7 @@ end
 
 function Input:gamepadpressed(joystick, button)
   button = GamepadMap.normalizePad and GamepadMap.normalizePad(button) or GamepadMap.TRIGGER_AXES[button] or button
+  if button == "rightstick" then self.softResetStickHeld = true end
   if self.padSuppress then self.padSuppress[button] = nil end
   noteCapture(self, "pad", "pressed", button)
   local btn = self.padBindings[button] or (self.effectiveStickBindings and self.effectiveStickBindings[button])
@@ -583,6 +585,7 @@ end
 
 function Input:gamepadreleased(joystick, button)
   button = GamepadMap.normalizePad and GamepadMap.normalizePad(button) or GamepadMap.TRIGGER_AXES[button] or button
+  if button == "rightstick" then self.softResetStickHeld = false end
   noteCapture(self, "pad", "released", button)
   local pads = self._pollPads
   if joystick and pads and #pads > 1 and self.padPollSet and self.padPollSet[button]
@@ -844,6 +847,9 @@ end
 local SOFT_RESET_FRAMES = 16
 
 function Input:softResetHeld()
+  -- Xbox/SDL right-stick click (R3) is a dedicated one-control shortcut.
+  -- Keep the original four-button chord available on other inputs.
+  if self.softResetStickHeld then return true end
   if not (self.state.a and self.state.b
           and self.state.start and self.state.select) then
     return false
