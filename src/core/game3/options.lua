@@ -15,7 +15,7 @@ Options.DEFAULTS = {
   buttonMode = 0,    -- 0=HELP 1=LR 2=L=A
   frameType = 0,
   -- Custom shiny denominator for Ruby/Sapphire; 8192 preserves Gen 3 odds.
-  shinyRate = 8192,
+  shinyRate = 512,
   voidFill = "map",
 }
 
