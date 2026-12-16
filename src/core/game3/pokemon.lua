@@ -1516,6 +1516,37 @@ local function native_shiny(personality, otId, otSecretId, denominator)
   return value < math.max(1, math.min(65536, threshold))
 end
 
+local function log_shiny_diagnostic(mon, denominator, shiny)
+  local gameRuntime = package.loaded["src.core.game3.runtime"]
+  local session = gameRuntime and gameRuntime.getSession and gameRuntime.getSession()
+  if not session or session.version ~= "ruby" then return end
+  if mon._shinyDiagnosticLogged then return end
+  mon._shinyDiagnosticLogged = true
+
+  local personality = (tonumber(mon.personality) or 0) % 4294967296
+  local full = tonumber(mon.otId or mon.trainerId) or 0
+  local tid = full % 65536
+  local sid = (tonumber(mon.otSecretId) or math.floor(full / 65536)) % 65536
+  local xorValue = bit.bxor(bit.bxor(tid, sid),
+    bit.bxor(math.floor(personality / 65536), personality % 65536))
+  local threshold = math.floor(65536 / (tonumber(denominator) or 8192))
+  local line = string.format(
+    "species=%s personality=%.0f tid=%d sid=%d xor=%d shiny=%s denominator=%d threshold=%d\\n",
+    tostring(mon.species or mon.speciesId or "?"), personality, tid, sid, xorValue,
+    shiny and "true" or "false", tonumber(denominator) or 8192, threshold)
+
+  local dir = love and love.filesystem and love.filesystem.getSaveDirectory
+    and love.filesystem.getSaveDirectory()
+  local path = dir and (dir .. "/shiny_diagnostics.txt") or "shiny_diagnostics.txt"
+  local file, err = io.open(path, "a")
+  if file then
+    file:write(line)
+    file:close()
+  else
+    print("[shiny diagnostics] unable to write log: " .. tostring(err))
+  end
+end
+
 -- pokefirered/src/pokemon.c:6062
 function Pokemon.isShiny(mon)
   if not mon then return false end
@@ -1544,6 +1575,7 @@ function Pokemon.isShiny(mon)
            otId = mon.otId or mon.trainerId, otSecretId = mon.otSecretId })
   end
   mon.isShiny = shiny and true or false
+  log_shiny_diagnostic(mon, denominator, mon.isShiny)
   return mon.isShiny
 end
 
