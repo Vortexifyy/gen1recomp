@@ -219,6 +219,12 @@ local function prepareRenderer(game, kind)
   Renderer:setUISize(Display.W, Display.H)
   local opts = (game and game.options) or {}
   Renderer.uiCentered = (opts.uiLayout ~= "dynamic")
+  -- Keep native GBA full-screen scenes centered and edge-to-edge where the
+  -- display aspect ratio allows, without distorting the 240x160 image.
+  local Stack = package.loaded["src.ui.game3.stack"]
+  local starterPicker = Stack and Stack.has and Stack.has("starter_choose")
+  Renderer.uiWideScene = (kind == "battle" or kind == "boot" or kind == "quest"
+    or starterPicker == true)
   Renderer.uiFill = false
   Renderer.uiWorldHold = false
   Renderer.battleDim = nil
