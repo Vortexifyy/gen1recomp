@@ -289,6 +289,8 @@ function Party.giveMon(session, species, level, nickname, opts)
         "sid=" .. tostring(sid % 65536),
         "xor=" .. tostring(xorValue),
         "shiny=" .. tostring(mon.isShiny == true),
+        "denominator=" .. tostring(mon._shinyDiagnosticDenominator),
+        "threshold=" .. tostring(mon._shinyDiagnosticThreshold),
         "rngBefore=" .. tostring(rngBefore.value),
         "rngAfter=" .. tostring(stateAfter.value),
         "\\n",
