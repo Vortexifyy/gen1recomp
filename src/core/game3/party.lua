@@ -193,7 +193,6 @@ function Party.giveMon(session, species, level, nickname, opts)
   end
 
   local Rng = require("src.core.game3.rng")
-  local rngBefore = Rng.getState()
   local personality = opts and tonumber(opts.fixedPersonality)
   if personality == nil then personality = Rng.Random32() end
   personality = personality % 0x100000000
@@ -269,41 +268,6 @@ function Party.giveMon(session, species, level, nickname, opts)
   -- This is a newly generated Pokémon, so apply the current custom odds once.
   mon.shinyRateLocked = true
   Pokemon.isShiny(mon)
-
-  -- Temporary shiny-hunt diagnostic. Keep diagnostics isolated so a
-  -- filesystem or formatting issue can never interrupt Pokémon creation.
-  pcall(function()
-    if love and love.filesystem and love.filesystem.append then
-      local Bit = require("bit")
-      local tidFull = tonumber(mon.otId) or 0
-      local tid = tidFull % 65536
-      local sid = tonumber(mon.otSecretId) or math.floor(tidFull / 65536)
-      local p = tonumber(mon.personality) or 0
-      local xorValue = Bit.bxor(Bit.bxor(tid, sid % 65536),
-        Bit.bxor(math.floor(p / 65536), p % 65536))
-      local stateAfter = Rng.getState()
-      local line = table.concat({
-        "species=" .. tostring(species),
-        "personality=" .. tostring(p),
-        "tid=" .. tostring(tid),
-        "sid=" .. tostring(sid % 65536),
-        "xor=" .. tostring(xorValue),
-        "shiny=" .. tostring(mon.isShiny == true),
-        "denominator=" .. tostring(mon._shinyDiagnosticDenominator),
-        "threshold=" .. tostring(mon._shinyDiagnosticThreshold),
-        "entryReason=" .. tostring(session._rngEntryDiagnostic and session._rngEntryDiagnostic.reason),
-        "entryPerturb=" .. tostring(session._rngEntryDiagnostic and session._rngEntryDiagnostic.perturbField),
-        "entryRestored=" .. tostring(session._rngEntryDiagnostic and session._rngEntryDiagnostic.restored),
-        "entryPerturbed=" .. tostring(session._rngEntryDiagnostic and session._rngEntryDiagnostic.perturbed),
-        "entryRngBefore=" .. tostring(session._rngEntryDiagnostic and session._rngEntryDiagnostic.before),
-        "entryRngAfter=" .. tostring(session._rngEntryDiagnostic and session._rngEntryDiagnostic.after),
-        "rngBefore=" .. tostring(rngBefore.value),
-        "rngAfter=" .. tostring(stateAfter.value),
-        "\\n",
-      }, " ")
-      love.filesystem.append("shiny-rng-diagnostic.txt", line)
-    end
-  end)
 
   local code, boxId, slotIdx
   if #session.party < 6 then
