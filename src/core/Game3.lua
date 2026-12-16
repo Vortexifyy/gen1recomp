@@ -81,8 +81,6 @@ function Game3:_enterField(session, reason, opts)
   -- Continue restores stream; new_game already seeded inside Schema.newGame.
   local Rng = lazyReq("src.core.game3.rng")
   local perturbField = Schema.rulesFor(session.version).PERTURB_FIELD_RNG ~= false
-  local rngEntryBefore = Rng.getState()
-  local rngEntryRestored, rngEntryPerturbed = false, false
   if reason == "continue" then
     if not Rng.restoreFromSession(session) then
       -- Legacy saves without rng: soft-reset-ish reseed.
@@ -91,29 +89,18 @@ function Game3:_enterField(session, reason, opts)
         if session.trainerId == nil then session.trainerId = tid end
       end
       Rng.captureToSession(session)
-      rngEntryRestored = false
     else
-      rngEntryRestored = true
       -- On GBA FRLG, continuing from title screen seeds/perturbs gRngValue with timer TM0
-      if perturbField then Rng.perturb(); rngEntryPerturbed = true end
+      if perturbField then Rng.perturb() end
     end
     -- pokefirered/src/overworld.c:348
     lazyReq("src.core.game3.ambient_cry").choose(session, session.map)
     -- pokefirered/src/overworld.c:350
     lazyReq("src.core.game3.roamer").onContinue(session, session.map)
   elseif session.rng then
-    rngEntryRestored = Rng.restoreFromSession(session) == true
-    if perturbField then Rng.perturb(); rngEntryPerturbed = true end
+    Rng.restoreFromSession(session)
+    if perturbField then Rng.perturb() end
   end
-  local rngEntryAfter = Rng.getState()
-  session._rngEntryDiagnostic = {
-    reason = tostring(reason),
-    perturbField = perturbField == true,
-    restored = rngEntryRestored,
-    perturbed = rngEntryPerturbed,
-    before = rngEntryBefore.value,
-    after = rngEntryAfter.value,
-  }
   self.save = Schema.toSaveTable(session)
   self.phase = "field"
   self.boot = nil
