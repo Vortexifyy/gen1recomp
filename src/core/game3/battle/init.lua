@@ -316,6 +316,13 @@ local function foe_mon_from(foe, link, trainerPolicy, wild)
     ivs = ivs,
     evs = foe.evs,
     personality = personality,
+    -- Newly generated Ruby/Sapphire wild encounters use the project's
+    -- custom 1/512 shiny rate. Do not apply this to existing party/save mons.
+    shinyRateLocked = wild and (function()
+      local Runtime = package.loaded["src.core.game3.runtime"]
+      local session = Runtime and Runtime.getSession and Runtime.getSession()
+      return session and (session.version == "ruby" or session.version == "sapphire") or false
+    end)() or false,
     nature = foe.nature or (Pokemon.natureId and Pokemon.natureId(personality)) or 0,
     ability = foe.ability or foe.abilityId,
     dvs = foe.dvs,
