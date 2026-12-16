@@ -67,7 +67,7 @@ B.ScrSpecial_ChooseStarter = function(ctx, adapters)
       local name = assert(names[selection], "invalid RS starter selection")
       Rse.setSpecialVar(ctx, RESULT, selection)
       Rse.setVar("VAR_STARTER_MON", selection, sess)
-      require("src.core.game3.party").giveMonToPlayer(sess, constants():require("species", name), 5)
+      require("src.core.game3.party").giveMonToPlayer(sess, constants():require("species", name), 5, nil, nil, { shinyRateLocked = true })
       local Runtime = package.loaded["src.core.game3.runtime"]
       local handle, err = require("src.core.game3.battle_bridge").startFirstBattle(
         Runtime and Runtime._mod, Runtime and Runtime._game, { done = function(outcome)
