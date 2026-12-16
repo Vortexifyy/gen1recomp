@@ -914,7 +914,7 @@ end
 -- scissored through the shade-remap shader, later zones on top.
 -- When ShaderFX is active the composite is drawn into presentCanvas and
 -- presented through the shader chain as a final pass.
-function Renderer:frameRects()
+function Renderer:frameRects(generation)
   local ww, wh, pw, ph, dpiX, dpiY, vx, vy, cut = displayMetrics()
   local r = {
     ww = ww, wh = wh, pw = pw, ph = ph, dpiX = dpiX, dpiY = dpiY,
@@ -970,6 +970,20 @@ function Renderer:frameRects()
     end
   end
   r.uoy = uoyPx / dpiY
+
+  -- Preserve the GBA's native 3:2 pixel aspect ratio for full-screen scenes.
+  -- This is generation-scoped so Gen1/2 and normal field rendering are unchanged.
+  if self.uiWideScene and generation == 3 then
+    local scale = math.min(pw / uiw, ph / uih)
+    r.Up = scale
+    r.Ux, r.Uy = scale / dpiX, scale / dpiY
+    r.uvpw, r.uvph = uiw * r.Ux, uih * r.Uy
+    local centeredX = vx + math.floor((pw - uiw * scale) / 2)
+    local centeredY = vy + math.floor((ph - uih * scale) / 2)
+    r.uox, r.uoy = centeredX / dpiX, centeredY / dpiY
+    r.ox, r.oy = r.uox, r.uoy
+    r.vpw, r.vph = r.uvpw, r.uvph
+  end
   return r
 end
 
@@ -1014,7 +1028,7 @@ end
 function Renderer:endFrame(zones, worldZones, frameOpts)
   local generation = frameOpts and frameOpts.generation or 1
   GameViewport.setTarget()
-  local R = self:frameRects()
+  local R = self:frameRects(generation)
   local ww, wh, pw, ph = R.ww, R.wh, R.pw, R.ph
   local dpiX, dpiY, vx, vy, cut = R.dpiX, R.dpiY, R.vx, R.vy, R.cut
   local vux, vuy, vuw, vuh = R.vux, R.vuy, R.vuw, R.vuh
