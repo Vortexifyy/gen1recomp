@@ -14,11 +14,8 @@
 
 local GameSpeed = {}
 
--- 20X exists for the bot runs (tests/drivers/route.lua): a full-route
--- attempt is long enough that the iteration loop, not the engine, is the
--- bottleneck. Vsync caps how much a real frame can do, so past 10X the
--- multiplier is increasingly a ceiling rather than a rate.
-GameSpeed.LEVELS = { 1, 2, 3, 4, 10, 20, 30, 50, 75, 100, 200 }
+-- Keep the player-facing and runtime speed ladder capped at 4X.
+GameSpeed.LEVELS = { 1, 2, 3, 4 }
 GameSpeed.DEFAULT = 1
 
 function GameSpeed.levelLabel(v)
