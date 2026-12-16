@@ -91,32 +91,53 @@ local function buildRows(ctx, skip)
       step = function(c, dir) return cartCycle(c, "battleStyle", 2, dir) end,
     } end)
 
-  -- Ruby and Sapphire only: the option is stored in each game's existing
-  -- options block and is therefore saved with that game's settings.
+  -- Ruby/Sapphire use the verified custom 1/512 shiny rate.
   local version = ctx.session and ctx.session.version
   if version == "ruby" or version == "sapphire" then
-    local SHINY_RATES = { 8192, 4096, 2048, 1024, 512, 256, 128, 64, 1 }
-    local function shinyRate(c)
-      local current = tonumber(cart(c).shinyRate) or 8192
-      for i, odds in ipairs(SHINY_RATES) do
-        if odds == current then return i end
-      end
-      return 1
-    end
     add({
       id = "shinyRate", label = Strings("SHINY RATE"),
-      value = function(c)
-        local odds = SHINY_RATES[shinyRate(c)]
-        return odds == 1 and "1/1" or ("1/" .. tostring(odds))
-      end,
-      step = function(c, dir)
-        local index = shinyRate(c)
-        index = ((index - 1 + (dir < 0 and -1 or 1)) % #SHINY_RATES) + 1
-        cart(c).shinyRate = SHINY_RATES[index]
-        return true
-      end,
+      value = function() return "1/512" end,
     })
   end
+
+  add({
+    id = "encounterCounter", label = Strings("ENCOUNTER COUNTER"),
+    value = function(c)
+      local count, enabled = require("src.core.game3.encounter_counter").get(c.session)
+      return Strings(enabled and "ON" or "OFF") .. "  " .. tostring(count)
+    end,
+    step = function(c)
+      local Counter = require("src.core.game3.encounter_counter")
+      local _, enabled = Counter.get(c.session)
+      Counter.setEnabled(c.session, not enabled)
+      return true
+    end,
+  })
+
+  add({
+    id = "resetEncounterCounter", label = Strings("RESET ENCOUNTERS"),
+    value = function(c)
+      local count = require("src.core.game3.encounter_counter").get(c.session)
+      return tostring(count)
+    end,
+    activate = function(c)
+      require("src.core.game3.encounter_counter").setCount(c.session, 0)
+    end,
+  })
+
+  add({
+    id = "setEncounterCounter", label = Strings("SET ENCOUNTERS"),
+    value = function(c)
+      local count = require("src.core.game3.encounter_counter").get(c.session)
+      return tostring(count)
+    end,
+    step = function(c, dir)
+      local Counter = require("src.core.game3.encounter_counter")
+      local count = Counter.get(c.session)
+      Counter.setCount(c.session, count + (dir < 0 and -1 or 1))
+      return true
+    end,
+  })
 
   addCart("sound", function() return {
       id = "sound", label = cartName(3),
