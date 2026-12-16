@@ -8,7 +8,7 @@ local function block(session) return require("src.core.game3.profile").of(versio
 local function constants(session) return require("src.core.game3.constants").of(version(session)) end
 
 Rules.POKERUS = true
-Rules.PERTURB_FIELD_RNG = false
+Rules.PERTURB_FIELD_RNG = true -- RSE soft-reset/continue must mix in fresh timer entropy.
 function Rules.newGameMoney() return block().money end
 function Rules.newGameFlags() return {} end
 function Rules.newVsSeeker() return nil end
