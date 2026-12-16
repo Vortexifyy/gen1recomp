@@ -270,11 +270,11 @@ function Party.giveMon(session, species, level, nickname, opts)
   mon.shinyRateLocked = true
   Pokemon.isShiny(mon)
 
-  -- Temporary shiny-hunt diagnostic: record the actual RNG inputs used for
-  -- each newly generated Pokémon. Written to the game's save directory.
-  if love and love.filesystem and love.filesystem.append then
-    local okBit, Bit = pcall(require, "bit")
-    if okBit and Bit and Bit.bxor then
+  -- Temporary shiny-hunt diagnostic. Keep diagnostics isolated so a
+  -- filesystem or formatting issue can never interrupt Pokémon creation.
+  pcall(function()
+    if love and love.filesystem and love.filesystem.append then
+      local Bit = require("bit")
       local tidFull = tonumber(mon.otId) or 0
       local tid = tidFull % 65536
       local sid = tonumber(mon.otSecretId) or math.floor(tidFull / 65536)
@@ -282,15 +282,20 @@ function Party.giveMon(session, species, level, nickname, opts)
       local xorValue = Bit.bxor(Bit.bxor(tid, sid % 65536),
         Bit.bxor(math.floor(p / 65536), p % 65536))
       local stateAfter = Rng.getState()
-      local line = string.format(
-        "species=%d personality=%08X tid=%u sid=%u xor=%u shiny=%s rngBefore=%08X rngAfter=%08X\\n",
-        species, p, tid, sid % 65536, xorValue,
-        tostring(mon.isShiny == true),
-        tonumber(rngBefore.value) or 0, tonumber(stateAfter.value) or 0)
-      )
+      local line = table.concat({
+        "species=" .. tostring(species),
+        "personality=" .. tostring(p),
+        "tid=" .. tostring(tid),
+        "sid=" .. tostring(sid % 65536),
+        "xor=" .. tostring(xorValue),
+        "shiny=" .. tostring(mon.isShiny == true),
+        "rngBefore=" .. tostring(rngBefore.value),
+        "rngAfter=" .. tostring(stateAfter.value),
+        "\\n",
+      }, " ")
       love.filesystem.append("shiny-rng-diagnostic.txt", line)
     end
-  end
+  end)
 
   local code, boxId, slotIdx
   if #session.party < 6 then
