@@ -251,7 +251,7 @@ function StarterChoose:frame(inp)
       self.result = self.selection
       -- Starter selection bypasses the normal successful-catch event.
       if self.mon and self.mon.species then
-        PokedexCollection.recordCaught({ speciesId = self.mon.species })
+        PokedexCollection.recordCaught({ speciesId = self.mon.species, mon = self.mon })
       end
     elseif r == 1 or r == -1 then
       Kit.playSe("SE_SELECT")
