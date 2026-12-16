@@ -8,6 +8,7 @@ local Trig = require("src.core.game3.trig")
 local bit = require("bit")
 
 local StarterChoose = {}
+local PokedexCollection = require("src.import.PokedexCollection")
 StarterChoose.__index = StarterChoose
 
 -- pokeemerald/src/starter_choose.c:30
@@ -248,6 +249,10 @@ function StarterChoose:frame(inp)
       self.confirm = nil
       self.done = true
       self.result = self.selection
+      -- Starter selection bypasses the normal successful-catch event.
+      if self.mon and self.mon.species then
+        PokedexCollection.recordCaught({ speciesId = self.mon.species, mon = self.mon })
+      end
     elseif r == 1 or r == -1 then
       Kit.playSe("SE_SELECT")
       self.confirm = nil
@@ -280,7 +285,10 @@ end
 local quads = {}
 
 local function frameQuad(img, entry, frame)
-  local key = tostring(img) .. ":" .. frame
+  -- Pokeball and hand frames share the same atlas image but have different
+  -- dimensions. Include the frame geometry in the cache key: sharing a quad
+  -- based only on image + frame can crop one sprite using the other's bounds.
+  local key = table.concat({ tostring(img), frame, entry.w, entry.h }, ":")
   local q = quads[key]
   if not q then
     q = love.graphics.newQuad(0, frame * entry.h, entry.w, entry.h, img:getDimensions())
