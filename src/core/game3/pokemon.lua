@@ -1495,19 +1495,12 @@ function Pokemon.picBaseSpecies(species)
 end
 
 local function shinyDenominator()
-  -- The live Gen 3 session's options table is bound to its per-game save
-  -- options block by Options.bind. Outside gameplay, retain vanilla odds.
+  -- Ruby and Sapphire use the verified custom 1/512 rate. Other games
+  -- retain the original Gen 3 odds.
   local gameRuntime = package.loaded["src.core.game3.runtime"]
   local session = gameRuntime and gameRuntime.getSession and gameRuntime.getSession()
   local version = session and session.version
-  if version ~= "ruby" and version ~= "sapphire" then return 8192 end
-  local options = session and session.options
-  local denominator = type(options) == "table" and tonumber(options.shinyRate) or nil
-  if denominator == 4096 or denominator == 2048 or denominator == 1024
-      or denominator == 512 or denominator == 256 or denominator == 128
-      or denominator == 64 or denominator == 1 then
-    return denominator
-  end
+  if version == "ruby" or version == "sapphire" then return 512 end
   return 8192
 end
 
@@ -1526,22 +1519,32 @@ end
 -- pokefirered/src/pokemon.c:6062
 function Pokemon.isShiny(mon)
   if not mon then return false end
-  if mon.isShiny ~= nil then return not not mon.isShiny end
+  -- Shiny status is determined when this Pokemon is first checked, then stored
+  -- on the individual mon. Changing the shiny-rate option must never
+  -- retroactively change Pokemon that are already owned or in an encounter.
+  if mon.isShiny ~= nil and mon.shinyRateLocked then return not not mon.isShiny end
+  -- Pokémon already present in older saves may have been incorrectly cached
+  -- using custom odds by an earlier version. Re-evaluate every unlocked mon
+  -- with original-game odds, then preserve that result. New mons opt in.
+  local denominator = mon.shinyRateLocked and shinyDenominator() or 8192
+  local shiny
   if not ModRuntime.wantsHook("shiny.roll") then
-    return native_shiny(mon.personality, mon.otId or mon.trainerId, mon.otSecretId, shinyDenominator())
+    shiny = native_shiny(mon.personality, mon.otId or mon.trainerId, mon.otSecretId, denominator)
+  else
+    local species = Pokemon.speciesOf(mon)
+    local ivs
+    if type(mon.ivs) == "table" then
+      ivs = {}
+      for k, v in pairs(mon.ivs) do ivs[k] = v end
+    end
+    shiny = ModRuntime.call("shiny.roll", function(c)
+      return native_shiny(c.personality, c.otId, c.otSecretId, denominator)
+    end, { species = species, def = species_hook_def(species, Pokemon.speciesMeta(species)),
+           level = mon.level, personality = mon.personality, ivs = ivs,
+           otId = mon.otId or mon.trainerId, otSecretId = mon.otSecretId })
   end
-  local species = Pokemon.speciesOf(mon)
-  local ivs
-  if type(mon.ivs) == "table" then
-    ivs = {}
-    for k, v in pairs(mon.ivs) do ivs[k] = v end
-  end
-  local shiny = ModRuntime.call("shiny.roll", function(c)
-    return native_shiny(c.personality, c.otId, c.otSecretId, shinyDenominator())
-  end, { species = species, def = species_hook_def(species, Pokemon.speciesMeta(species)),
-         level = mon.level, personality = mon.personality, ivs = ivs,
-         otId = mon.otId or mon.trainerId, otSecretId = mon.otSecretId })
-  return shiny and true or false
+  mon.isShiny = shiny and true or false
+  return mon.isShiny
 end
 
 function Pokemon.monPicSpecies(mon)
