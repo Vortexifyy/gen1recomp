@@ -1834,15 +1834,37 @@ local function romPickerExts()
   return exts
 end
 
+local function romPickCommands(promptName)
+  promptName = promptName or "Pokemon"
+  local prompt = shellSafe("Choose your " .. promptName .. " ROM")
+  local semis = {}
+  for _, ext in ipairs(romPickerExts()) do
+    semis[#semis + 1] = "*." .. ext
+  end
+  local script = table.concat({
+    HostPicker.WIN_OPEN_DIALOG,
+    "$d.Title='" .. prompt .. "';",
+    "$d.Filter='Game Boy / GBA ROM (" .. table.concat(semis, ";") .. ")|"
+      .. table.concat(semis, ";") .. "|All files (*.*)|*.*';",
+    -- Copy to an ASCII temp path so Windows' legacy file APIs can open it
+    -- even when the original path contains non-ASCII characters.
+    HostPicker.WIN_SHOW,
+    "$t=Join-Path $env:TEMP 'pokeport_rom_pick.gb';",
+    "Copy-Item -LiteralPath $d.FileName -Destination $t -Force;",
+    "[Console]::OutputEncoding=[Text.Encoding]::UTF8;",
+    "[Console]::Write($t)}",
+  })
+  return { 'powershell -NoProfile -STA -Command "' .. script .. '"' }
+end
+
 local function chooseRom(promptName)
   promptName = promptName or "Pokemon"
   local prompt = shellSafe("Choose your " .. promptName .. " ROM")
   local platform = love.system.getOS()
-  local quoted, globs, semis = {}, {}, {}
+  local quoted, globs = {}, {}
   local exts = romPickerExts()
   for _, ext in ipairs(exts) do
     quoted[#quoted + 1] = ('"%s"'):format(ext)
-    semis[#semis + 1] = "*." .. ext
   end
   globs = RomImporter._pickerGlobs(exts)
   if platform == "OS X" then
@@ -1850,24 +1872,7 @@ local function chooseRom(promptName)
       ([[osascript -e 'POSIX path of (choose file with prompt "%s" of type {%s})' 2>/dev/null]])
         :format(prompt, table.concat(quoted, ", ")))
   elseif platform == "Windows" then
-    local script = table.concat({
-      HostPicker.WIN_OPEN_DIALOG,
-      "$d.Title='" .. prompt .. "';",
-      "$d.Filter='Game Boy / GBA ROM (" .. table.concat(semis, ";") .. ")|"
-        .. table.concat(semis, ";") .. "|All files (*.*)|*.*';",
-      -- copy the pick to a plain-ASCII temp name and answer with that:
-      -- the console's OEM codepage would mangle a non-ASCII path
-      -- (Pokémon -> Pok\x82mon) and io.open on Windows needs ANSI bytes,
-      -- so returning the original name both crashed the notice draw and
-      -- could never have opened the file (#325, #665)
-      HostPicker.WIN_SHOW,
-      "$t=Join-Path $env:TEMP 'pokeport_rom_pick.gb';",
-      "Copy-Item -LiteralPath $d.FileName -Destination $t -Force;",
-      "[Console]::OutputEncoding=[Text.Encoding]::UTF8;",
-      "[Console]::Write($t)}",
-    })
-    return commandOutput(
-      'powershell -NoProfile -STA -Command "' .. script .. '"')
+    return commandOutput((romPickCommands(promptName) or {})[1])
   elseif platform == "Linux" then
     local path = commandOutput(
       ([[zenity --file-selection --title="%s" --file-filter="Game Boy / GBA ROM | %s" 2>/dev/null]])
@@ -1879,7 +1884,6 @@ local function chooseRom(promptName)
   end
   return nil
 end
-
 -- chooseRom for an importer's own dump: same per-OS dialogs, but the file
 -- types come from the importer descriptor rather than being Game Boy ROMs.
 local function chooseImporterFile(promptName, exts)
@@ -3532,10 +3536,17 @@ function RomImporter:_pumpHostPick()
   end
   output = trim(output)
   if output ~= "" then
-    if job.kind == "cart" then self:_installCartFile(output, job.version)
+    if job.kind == "rom" then self:startPath(output)
+    elseif job.kind == "cart" then self:_installCartFile(output, job.version)
     else self:_installMod(output) end
   elseif err then
-    if job.kind == "cart" then self:_openCartBrowser(job.version)
+    if job.kind == "rom" then
+      self.notice = {
+        version = job.version,
+        status = "Could not open the ROM file dialog.",
+        detail = tostring(err),
+      }
+    elseif job.kind == "cart" then self:_openCartBrowser(job.version)
     else self:_openModBrowser() end
   end
 end
@@ -4222,6 +4233,23 @@ function RomImporter:choose(version)
           self:startPath(pickedPath)
         end,
       })
+      return
+    end
+  end
+
+  if love.system.getOS() == "Windows" and Platform.canSpawnProcess() then
+    local id = HostPicker.start(romPickCommands(
+      GameVersion.info(self.chooseVersion).displayName))
+    if id then
+      local notice = {
+        version = self.chooseVersion,
+        status = "Choose your ROM in the file dialog.",
+        detail = "The launcher will continue when the dialog closes.",
+      }
+      self._hostPick = {
+        id = id, kind = "rom", version = self.chooseVersion, notice = notice,
+      }
+      self.notice = notice
       return
     end
   end
