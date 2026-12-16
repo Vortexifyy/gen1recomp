@@ -3531,6 +3531,8 @@ function RomImporter:_pumpHostPick()
   self._hostPick = nil
   if job.kind == "cart" then
     if self._cartNotice == job.notice then self._cartNotice = nil end
+  elseif job.kind == "rom" then
+    if self.notice == job.notice then self.notice = nil end
   elseif self.modNotice == job.notice then
     self.modNotice = nil
   end
