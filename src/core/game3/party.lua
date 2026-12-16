@@ -239,6 +239,7 @@ function Party.giveMon(session, species, level, nickname, opts)
     pp = pp,
     maxPp = maxPp,
     personality = personality,
+    shinyRateLocked = opts and opts.shinyRateLocked == true or false,
     nature = Pokemon.natureId and Pokemon.natureId(personality) or 0,
     ivs = ivs,
     evs = { hp = 0, atk = 0, def = 0, spe = 0, spa = 0, spd = 0 },
@@ -264,6 +265,7 @@ function Party.giveMon(session, species, level, nickname, opts)
   -- pokeemerald/src/script_pokemon_util.c:71
   local held = opts and tonumber(opts.heldItem) or 0
   if held ~= 0 then mon.item, mon.heldItem = held, held end
+  if mon.shinyRateLocked then Pokemon.isShiny(mon) end
   Pokemon.applyStats(mon)
 
   local code, boxId, slotIdx
@@ -307,9 +309,12 @@ function Party.giveEgg(session, species, opts)
 end
 
 -- pokefirered/src/script_pokemon_util.c:48
-function Party.giveMonToPlayer(session, species, level, nickname, heldItem)
+function Party.giveMonToPlayer(session, species, level, nickname, heldItem, extraOpts)
+  local opts = {}
+  for k, v in pairs(extraOpts or {}) do opts[k] = v end
+  opts.toPC, opts.heldItem = true, heldItem
   local _, code, mon, boxId, slotIdx =
-    Party.giveMon(session, species, level, nickname, { toPC = true, heldItem = heldItem })
+    Party.giveMon(session, species, level, nickname, opts)
   return code or Party.MON_CANT_GIVE, mon, boxId, slotIdx
 end
 
