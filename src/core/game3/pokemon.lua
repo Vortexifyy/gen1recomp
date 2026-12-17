@@ -1495,12 +1495,11 @@ function Pokemon.picBaseSpecies(species)
 end
 
 local function shinyDenominator()
-  -- Ruby and Sapphire use the custom 1/512 rate. Other games
-  -- retain the original Gen 3 odds.
+  -- All three Hoenn games use the custom 1/512 rate.
   local gameRuntime = package.loaded["src.core.game3.runtime"]
   local session = gameRuntime and gameRuntime.getSession and gameRuntime.getSession()
   local version = session and session.version
-  if version == "ruby" or version == "sapphire" then return 512 end
+  if version == "ruby" or version == "sapphire" or version == "emerald" then return 512 end
   return 8192
 end
 
