@@ -122,7 +122,7 @@ local function buildRows(ctx, skip)
           if rate == current then index = i break end
         end
         index = ((index - 1 + (dir < 0 and -1 or 1)) % #rates) + 1
-        Options.set({ options = c.options }, "shinyRate", rates[index])
+        options.shinyRate = rates[index]
         return true
       end,
     })
