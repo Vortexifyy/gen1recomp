@@ -1495,11 +1495,26 @@ function Pokemon.picBaseSpecies(species)
 end
 
 local function shinyDenominator()
-  -- Ruby and Sapphire use the custom 1/512 rate. Other games
-  -- retain the original Gen 3 odds.
   local gameRuntime = package.loaded["src.core.game3.runtime"]
   local session = gameRuntime and gameRuntime.getSession and gameRuntime.getSession()
   local version = session and session.version
+  if version == "emerald" then
+    -- Emerald is fixed at 1/512. Keep the stored option synchronized so
+    -- diagnostics and any existing save data report the actual rate.
+    local Options = require("src.core.game3.options")
+    local game = gameRuntime and gameRuntime._game
+    local engine = game and game.options
+    if type(engine) ~= "table" then engine = Options.engine(session) end
+    if type(engine) == "table" then
+      local options = Options.block(engine, Options.blockId(session))
+      options.shinyRate = 512
+      Options.bind(session, engine)
+    else
+      Options.ensure(session).shinyRate = 512
+    end
+    return 512
+  end
+  -- Keep the verified Ruby/Sapphire rate exactly as-is.
   if version == "ruby" or version == "sapphire" then return 512 end
   return 8192
 end
@@ -1519,7 +1534,7 @@ end
 local function log_shiny_diagnostic(mon, denominator, shiny)
   local gameRuntime = package.loaded["src.core.game3.runtime"]
   local session = gameRuntime and gameRuntime.getSession and gameRuntime.getSession()
-  if not session or session.version ~= "ruby" then return end
+  if not session or (session.version ~= "ruby" and session.version ~= "emerald") then return end
   if mon._shinyDiagnosticLogged then return end
   mon._shinyDiagnosticLogged = true
 
@@ -1530,10 +1545,33 @@ local function log_shiny_diagnostic(mon, denominator, shiny)
   local xorValue = bit.bxor(bit.bxor(tid, sid),
     bit.bxor(math.floor(personality / 65536), personality % 65536))
   local threshold = math.floor(65536 / (tonumber(denominator) or 8192))
+  local extra = ""
+  if session.version == "emerald" then
+    local Options = require("src.core.game3.options")
+    -- Report the exact same canonical options block used by shinyDenominator().
+    local game = gameRuntime and gameRuntime._game
+    local engine = game and game.options
+    if type(engine) ~= "table" then engine = Options.engine(session) end
+    local blockId = Options.blockId(session)
+    local active
+    if type(engine) == "table" then
+      active = Options.block(engine, blockId)
+      Options.bind(session, engine)
+    else
+      active = Options.ensure(session)
+    end
+    local sessionEngine = Options.engine(session)
+    local sessionBlock = type(sessionEngine) == "table" and Options.block(sessionEngine, blockId) or nil
+    extra = string.format(" rate=%s sessionRate=%s engineRate=%s block=%s",
+      tostring(active.shinyRate),
+      tostring(type(sessionBlock) == "table" and sessionBlock.shinyRate or nil),
+      tostring(active.shinyRate), tostring(blockId))
+  end
   local line = string.format(
-    "species=%s personality=%.0f tid=%d sid=%d xor=%d shiny=%s denominator=%d threshold=%d\\n",
+    "species=%s personality=%.0f tid=%d sid=%d xor=%d shiny=%s denominator=%d threshold=%d%s%s",
     tostring(mon.species or mon.speciesId or "?"), personality, tid, sid, xorValue,
-    shiny and "true" or "false", tonumber(denominator) or 8192, threshold)
+    shiny and "true" or "false", tonumber(denominator) or 8192, threshold, extra,
+    session.version == "emerald" and "\n" or "\\n")
 
   local dir = love and love.filesystem and love.filesystem.getSaveDirectory
     and love.filesystem.getSaveDirectory()

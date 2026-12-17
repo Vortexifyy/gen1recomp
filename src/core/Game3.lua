@@ -374,9 +374,19 @@ function Game3:adoptSave(session, seedBuckets)
 end
 
 function Game3:writeOptions()
-  if type(self.options) ~= "table" then return end
+  if type(self.options) ~= "table" then return false, "options unavailable" end
   local write = SaveData.saveSessionOptions or SaveData.saveOptions
-  if write then pcall(write, self.options) end
+  if not write then return false, "options writer unavailable" end
+  local ok, result, err = pcall(write, self.options)
+  if not ok then
+    lazyReq("src.core.Logger").error("game3 options save failed: %s", tostring(result))
+    return false, result
+  end
+  if result == nil then
+    lazyReq("src.core.Logger").error("game3 options save failed: %s", tostring(err or "writer returned nil"))
+    return false, err or "writer returned nil"
+  end
+  return true
 end
 Game3.persistOptions = Game3.writeOptions
 
@@ -1542,6 +1552,11 @@ end
 
 function Game3:returnToTitle(opts)
   opts = opts or {}
+  -- Emerald's shiny-rate choice lives in the active Emerald options block.
+  -- Flush it before tearing down the field/session on a soft reset.
+  if self.session and self.session.version == "emerald" then
+    self:writeOptions()
+  end
   self:_tearDownField()
   self.phase = "boot"
   self.session = nil

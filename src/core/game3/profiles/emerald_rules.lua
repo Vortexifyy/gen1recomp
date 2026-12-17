@@ -16,6 +16,7 @@ Rules.EASY_CHAT_PROFILE = nil
 Rules.OWN_MON_MET_LOCATION = nil
 -- pokeemerald/src/pokemon.c:6078
 Rules.POKERUS = true
+Rules.PERTURB_FIELD_RNG = true -- Match Ruby/Sapphire: mix fresh timer entropy on soft reset/continue.
 
 function Rules.newGameMoney()
   return block().money

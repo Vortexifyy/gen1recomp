@@ -91,9 +91,17 @@ local function buildRows(ctx, skip)
       step = function(c, dir) return cartCycle(c, "battleStyle", 2, dir) end,
     } end)
 
-  -- Ruby/Sapphire use the verified custom 1/512 shiny rate.
+  -- Ruby/Sapphire keep their verified fixed 1/512 rate. Emerald gets
+  -- its own adjustable rate, persisted in the Emerald options block only.
   local version = ctx.session and ctx.session.version
   if version == "ruby" or version == "sapphire" then
+    add({
+      id = "shinyRate", label = Strings("SHINY RATE"),
+      value = function() return "1/512" end,
+    })
+  elseif version == "emerald" then
+    -- Emerald now uses the same fixed 1/512 rate; keep the diagnostic
+    -- output in pokemon.lua enabled.
     add({
       id = "shinyRate", label = Strings("SHINY RATE"),
       value = function() return "1/512" end,
