@@ -6708,6 +6708,8 @@ function RomImporter:fileUrl(path)
 end
 
 function RomImporter:keypressed(key)
+  if self.tab == "pokedex"
+      and require("src.import.PokedexPanel").keypressed(self, key) then return end
   if Transition.active() then return end
   if self._hostPick then return end
   local okKit, Kit = pcall(require, "src.ui.kit.Kit")
@@ -7768,6 +7770,9 @@ function RomImporter:_commitRename()
 end
 
 function RomImporter:textinput(text)
+  if self.tab == "pokedex" then
+    if require("src.import.PokedexPanel").textinput(self, text) then return end
+  end
   if self._hostPick then return end
   if self.tab == "box" then
     local Kit = require("src.ui.kit.Kit")
