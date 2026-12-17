@@ -1499,22 +1499,20 @@ local function shinyDenominator()
   local session = gameRuntime and gameRuntime.getSession and gameRuntime.getSession()
   local version = session and session.version
   if version == "emerald" then
-    -- Emerald's rate is independently configurable in its Options menu.
+    -- Emerald is fixed at 1/512. Keep the stored option synchronized so
+    -- diagnostics and any existing save data report the actual rate.
     local Options = require("src.core.game3.options")
-    -- Reattach to the canonical engine options block before reading. Runtime
-    -- sessions can retain a detached options table after menu/session changes.
     local game = gameRuntime and gameRuntime._game
     local engine = game and game.options
     if type(engine) ~= "table" then engine = Options.engine(session) end
-    local options
     if type(engine) == "table" then
-      options = Options.block(engine, Options.blockId(session))
+      local options = Options.block(engine, Options.blockId(session))
+      options.shinyRate = 512
       Options.bind(session, engine)
     else
-      options = Options.ensure(session)
+      Options.ensure(session).shinyRate = 512
     end
-    local rate = math.floor(tonumber(options.shinyRate) or 512)
-    return math.max(1, math.min(65536, rate))
+    return 512
   end
   -- Keep the verified Ruby/Sapphire rate exactly as-is.
   if version == "ruby" or version == "sapphire" then return 512 end
