@@ -1517,24 +1517,19 @@ local function shinyDenominator()
   -- Keep the verified Ruby/Sapphire rate exactly as-is.
   if version == "ruby" or version == "sapphire" then return 512 end
   if version == "firered" or version == "leafgreen" then
+    -- Fixed 1/512 rate. Synchronize old saved settings to the actual rate.
     local Options = require("src.core.game3.options")
     local game = gameRuntime and gameRuntime._game
     local engine = game and game.options
     if type(engine) ~= "table" then engine = Options.engine(session) end
-    local options
     if type(engine) == "table" then
-      options = Options.block(engine, Options.blockId(session))
+      local options = Options.block(engine, Options.blockId(session))
+      options.shinyRate = 512
       Options.bind(session, engine)
     else
-      options = Options.ensure(session)
+      Options.ensure(session).shinyRate = 512
     end
-    local rate = tonumber(options.shinyRate) or 512
-    local allowed = { [1] = true, [8] = true, [512] = true, [8192] = true }
-    if not allowed[rate] then
-      rate = 512
-      options.shinyRate = rate
-    end
-    return rate
+    return 512
   end
   return 8192
 end
