@@ -101,43 +101,44 @@ local function buildRows(ctx, skip)
     })
   elseif version == "emerald" then
     local SHINY_RATES = { 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192 }
+    local function activeEmeraldOptions(c)
+      local blockId = Options.blockId(c.session)
+      local engine = (c.game and c.game.options) or Options.engine(c.session)
+      if type(engine) == "table" then
+        Options.bind(c.session, engine)
+        local activeSession = package.loaded["src.core.game3.runtime"]
+        activeSession = activeSession and activeSession.getSession and activeSession.getSession()
+        if activeSession and activeSession ~= c.session then
+          Options.bind(activeSession, engine)
+        end
+        return Options.block(engine, blockId), engine, blockId
+      end
+      return Options.ensure(c.session), nil, blockId
+    end
     add({
       id = "shinyRate", label = Strings("SHINY RATE"),
       value = function(c)
-        local rate = math.floor(tonumber(Options.ensure(c.session).shinyRate) or 512)
+        local options = activeEmeraldOptions(c)
+        local rate = math.floor(tonumber(options.shinyRate) or 512)
         return "1/" .. tostring(rate)
       end,
       step = function(c, dir)
-        local options = Options.ensure(c.session)
+        local options, engine, blockId = activeEmeraldOptions(c)
         local current = math.floor(tonumber(options.shinyRate) or 512)
         local index = 7
         for i, rate in ipairs(SHINY_RATES) do
           if rate == current then index = i break end
         end
         index = ((index - 1 + (dir < 0 and -1 or 1)) % #SHINY_RATES) + 1
-        local blockId = Options.blockId(c.session)
-        local engine = (c.game and c.game.options) or Options.engine(c.session)
-        if type(engine) == "table" then
-          -- The Game3 owner is authoritative; the runtime may hold a
-          -- different session object after a save/adopt transition.
-          options = Options.block(engine, blockId)
-          Options.bind(c.session, engine)
-          local Runtime = package.loaded["src.core.game3.runtime"]
-          local activeSession = Runtime and Runtime.getSession and Runtime.getSession()
-          if activeSession and activeSession ~= c.session then
-            Options.bind(activeSession, engine)
-          end
-        end
         options.shinyRate = SHINY_RATES[index]
-        local engineBlock = type(engine) == "table" and engine[blockId] or nil
-        local line = string.format("menu shinyRate=%d version=%s block=%s engineRate=%s\n",
+        local line = string.format("menu shinyRate=%d version=%s block=%s engineRate=%s\\n",
           options.shinyRate, tostring(c.session and c.session.version),
-          tostring(blockId), tostring(type(engineBlock) == "table" and engineBlock.shinyRate or nil))
-        local dir = love and love.filesystem and love.filesystem.getSaveDirectory
+          tostring(blockId), tostring(options.shinyRate))
+        local dirPath = love and love.filesystem and love.filesystem.getSaveDirectory
           and love.filesystem.getSaveDirectory()
-        local file = io.open((dir and (dir .. "/shiny_diagnostics.txt")) or "shiny_diagnostics.txt", "a")
+        local file = io.open((dirPath and (dirPath .. "/shiny_diagnostics.txt")) or "shiny_diagnostics.txt", "a")
         if file then file:write(line); file:close() end
-        print("[emerald shiny rate] " .. line:gsub("\n$", ""))
+        print("[emerald shiny rate] " .. line:gsub("\\n$", ""))
         return true
       end,
     })
