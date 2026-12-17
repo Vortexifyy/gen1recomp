@@ -52,11 +52,17 @@ function OptionMenu.show(opts)
   OptionMenu._onClose = opts.onClose
   local Runtime = package.loaded["src.core.game3.runtime"]
   OptionMenu._game = opts.game or (Runtime and Runtime._game)
-  local engine = Options.engine(opts.session)
-    or (OptionMenu._game and OptionMenu._game.options)
+  -- The live Game3 owner is authoritative. A session can retain an older
+  -- engineOptions reference after an encounter/session transition.
+  local engine = (OptionMenu._game and OptionMenu._game.options)
+    or Options.engine(opts.session)
     or (opts.session and opts.session.options)
     or {}
   Options.bind(opts.session or {}, engine)
+  local activeSession = Runtime and Runtime.getSession and Runtime.getSession()
+  if activeSession and activeSession ~= opts.session then
+    Options.bind(activeSession, engine)
+  end
   OptionMenu._ctx = {
     session = opts.session,
     game = OptionMenu._game,
