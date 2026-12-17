@@ -115,10 +115,19 @@ local function buildRows(ctx, skip)
           if rate == current then index = i break end
         end
         index = ((index - 1 + (dir < 0 and -1 or 1)) % #SHINY_RATES) + 1
+        local blockId = Options.blockId(c.session)
+        local engine = Options.engine(c.session)
+        if type(engine) == "table" then
+          -- Always write to the canonical engine block. A session can hold a
+          -- detached options table after a runtime/session transition.
+          options = Options.block(engine, blockId)
+          c.session.options = options
+        end
         options.shinyRate = SHINY_RATES[index]
-        local line = string.format("menu shinyRate=%d version=%s block=%s\n",
+        local engineBlock = type(engine) == "table" and engine[blockId] or nil
+        local line = string.format("menu shinyRate=%d version=%s block=%s engineRate=%s\\n",
           options.shinyRate, tostring(c.session and c.session.version),
-          tostring(Options.blockId(c.session)))
+          tostring(blockId), tostring(type(engineBlock) == "table" and engineBlock.shinyRate or nil))
         local dir = love and love.filesystem and love.filesystem.getSaveDirectory
           and love.filesystem.getSaveDirectory()
         local file = io.open((dir and (dir .. "/shiny_diagnostics.txt")) or "shiny_diagnostics.txt", "a")
