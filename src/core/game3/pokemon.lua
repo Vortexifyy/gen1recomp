@@ -1550,14 +1550,24 @@ local function log_shiny_diagnostic(mon, denominator, shiny)
   local extra = ""
   if session.version == "emerald" then
     local Options = require("src.core.game3.options")
-    local active = Options.ensure(session)
-    local engine = Options.engine(session)
+    -- Report the exact same canonical options block used by shinyDenominator().
+    local game = gameRuntime and gameRuntime._game
+    local engine = game and game.options
+    if type(engine) ~= "table" then engine = Options.engine(session) end
     local blockId = Options.blockId(session)
-    local engineBlock = type(engine) == "table" and engine[blockId] or nil
+    local active
+    if type(engine) == "table" then
+      active = Options.block(engine, blockId)
+      Options.bind(session, engine)
+    else
+      active = Options.ensure(session)
+    end
+    local sessionEngine = Options.engine(session)
+    local sessionBlock = type(sessionEngine) == "table" and Options.block(sessionEngine, blockId) or nil
     extra = string.format(" rate=%s sessionRate=%s engineRate=%s block=%s",
-      tostring(active.shinyRate), tostring(active.shinyRate),
-      tostring(type(engineBlock) == "table" and engineBlock.shinyRate or nil),
-      tostring(blockId))
+      tostring(active.shinyRate),
+      tostring(type(sessionBlock) == "table" and sessionBlock.shinyRate or nil),
+      tostring(active.shinyRate), tostring(blockId))
   end
   local line = string.format(
     "species=%s personality=%.0f tid=%d sid=%d xor=%d shiny=%s denominator=%d threshold=%d%s%s",
