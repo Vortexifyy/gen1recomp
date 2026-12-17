@@ -1524,7 +1524,7 @@ end
 local function log_shiny_diagnostic(mon, denominator, shiny)
   local gameRuntime = package.loaded["src.core.game3.runtime"]
   local session = gameRuntime and gameRuntime.getSession and gameRuntime.getSession()
-  if not session or session.version ~= "ruby" then return end
+  if not session or (session.version ~= "ruby" and session.version ~= "emerald") then return end
   if mon._shinyDiagnosticLogged then return end
   mon._shinyDiagnosticLogged = true
 
@@ -1536,9 +1536,10 @@ local function log_shiny_diagnostic(mon, denominator, shiny)
     bit.bxor(math.floor(personality / 65536), personality % 65536))
   local threshold = math.floor(65536 / (tonumber(denominator) or 8192))
   local line = string.format(
-    "species=%s personality=%.0f tid=%d sid=%d xor=%d shiny=%s denominator=%d threshold=%d\\n",
+    "species=%s personality=%.0f tid=%d sid=%d xor=%d shiny=%s denominator=%d threshold=%d%s",
     tostring(mon.species or mon.speciesId or "?"), personality, tid, sid, xorValue,
-    shiny and "true" or "false", tonumber(denominator) or 8192, threshold)
+    shiny and "true" or "false", tonumber(denominator) or 8192, threshold,
+    session.version == "emerald" and "\\n" or "\\\\n")
 
   local dir = love and love.filesystem and love.filesystem.getSaveDirectory
     and love.filesystem.getSaveDirectory()
