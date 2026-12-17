@@ -1539,7 +1539,7 @@ local function log_shiny_diagnostic(mon, denominator, shiny)
     "species=%s personality=%.0f tid=%d sid=%d xor=%d shiny=%s denominator=%d threshold=%d%s",
     tostring(mon.species or mon.speciesId or "?"), personality, tid, sid, xorValue,
     shiny and "true" or "false", tonumber(denominator) or 8192, threshold,
-    session.version == "emerald" and "\\n" or "\\\\n")
+    session.version == "emerald" and "\n" or "\\n")
 
   local dir = love and love.filesystem and love.filesystem.getSaveDirectory
     and love.filesystem.getSaveDirectory()
