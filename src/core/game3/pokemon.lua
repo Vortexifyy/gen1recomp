@@ -1495,12 +1495,16 @@ function Pokemon.picBaseSpecies(species)
 end
 
 local function shinyDenominator()
-  -- Ruby and Sapphire remain at 1/512. Emerald temporarily uses 1/8
-  -- for validation; restore it to 1/512 after the RNG behavior is verified.
   local gameRuntime = package.loaded["src.core.game3.runtime"]
   local session = gameRuntime and gameRuntime.getSession and gameRuntime.getSession()
   local version = session and session.version
-  if version == "emerald" then return 8 end
+  if version == "emerald" then
+    -- Emerald's rate is independently configurable in its Options menu.
+    local options = require("src.core.game3.options").ensure(session)
+    local rate = math.floor(tonumber(options.shinyRate) or 512)
+    return math.max(1, math.min(65536, rate))
+  end
+  -- Keep the verified Ruby/Sapphire rate exactly as-is.
   if version == "ruby" or version == "sapphire" then return 512 end
   return 8192
 end
