@@ -1535,10 +1535,22 @@ local function log_shiny_diagnostic(mon, denominator, shiny)
   local xorValue = bit.bxor(bit.bxor(tid, sid),
     bit.bxor(math.floor(personality / 65536), personality % 65536))
   local threshold = math.floor(65536 / (tonumber(denominator) or 8192))
+  local extra = ""
+  if session.version == "emerald" then
+    local Options = require("src.core.game3.options")
+    local active = Options.ensure(session)
+    local engine = Options.engine(session)
+    local blockId = Options.blockId(session)
+    local engineBlock = type(engine) == "table" and engine[blockId] or nil
+    extra = string.format(" rate=%s sessionRate=%s engineRate=%s block=%s",
+      tostring(active.shinyRate), tostring(active.shinyRate),
+      tostring(type(engineBlock) == "table" and engineBlock.shinyRate or nil),
+      tostring(blockId))
+  end
   local line = string.format(
-    "species=%s personality=%.0f tid=%d sid=%d xor=%d shiny=%s denominator=%d threshold=%d%s",
+    "species=%s personality=%.0f tid=%d sid=%d xor=%d shiny=%s denominator=%d threshold=%d%s%s",
     tostring(mon.species or mon.speciesId or "?"), personality, tid, sid, xorValue,
-    shiny and "true" or "false", tonumber(denominator) or 8192, threshold,
+    shiny and "true" or "false", tonumber(denominator) or 8192, threshold, extra,
     session.version == "emerald" and "\n" or "\\n")
 
   local dir = love and love.filesystem and love.filesystem.getSaveDirectory
