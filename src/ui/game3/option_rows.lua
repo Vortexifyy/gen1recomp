@@ -91,12 +91,33 @@ local function buildRows(ctx, skip)
       step = function(c, dir) return cartCycle(c, "battleStyle", 2, dir) end,
     } end)
 
-  -- Ruby/Sapphire use the verified custom 1/512 shiny rate.
+  -- Ruby/Sapphire keep their verified fixed 1/512 rate. Emerald gets
+  -- its own adjustable rate, persisted in the Emerald options block only.
   local version = ctx.session and ctx.session.version
   if version == "ruby" or version == "sapphire" then
     add({
       id = "shinyRate", label = Strings("SHINY RATE"),
       value = function() return "1/512" end,
+    })
+  elseif version == "emerald" then
+    local SHINY_RATES = { 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192 }
+    add({
+      id = "shinyRate", label = Strings("SHINY RATE"),
+      value = function(c)
+        local rate = math.floor(tonumber(Options.ensure(c.session).shinyRate) or 512)
+        return "1/" .. tostring(rate)
+      end,
+      step = function(c, dir)
+        local options = Options.ensure(c.session)
+        local current = math.floor(tonumber(options.shinyRate) or 512)
+        local index = 7
+        for i, rate in ipairs(SHINY_RATES) do
+          if rate == current then index = i break end
+        end
+        index = ((index - 1 + (dir < 0 and -1 or 1)) % #SHINY_RATES) + 1
+        options.shinyRate = SHINY_RATES[index]
+        return true
+      end,
     })
   end
 
