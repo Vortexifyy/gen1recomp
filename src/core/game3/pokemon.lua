@@ -1495,11 +1495,13 @@ function Pokemon.picBaseSpecies(species)
 end
 
 local function shinyDenominator()
-  -- All three Hoenn games use the custom 1/512 rate.
+  -- Ruby and Sapphire remain at 1/512. Emerald temporarily uses 1/8
+  -- for validation; restore it to 1/512 after the RNG behavior is verified.
   local gameRuntime = package.loaded["src.core.game3.runtime"]
   local session = gameRuntime and gameRuntime.getSession and gameRuntime.getSession()
   local version = session and session.version
-  if version == "ruby" or version == "sapphire" or version == "emerald" then return 512 end
+  if version == "emerald" then return 8 end
+  if version == "ruby" or version == "sapphire" then return 512 end
   return 8192
 end
 
