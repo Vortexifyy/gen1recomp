@@ -1503,11 +1503,13 @@ local function shinyDenominator()
     local Options = require("src.core.game3.options")
     -- Reattach to the canonical engine options block before reading. Runtime
     -- sessions can retain a detached options table after menu/session changes.
-    local engine = Options.engine(session)
+    local game = gameRuntime and gameRuntime._game
+    local engine = game and game.options
+    if type(engine) ~= "table" then engine = Options.engine(session) end
     local options
     if type(engine) == "table" then
       options = Options.block(engine, Options.blockId(session))
-      session.options = options
+      Options.bind(session, engine)
     else
       options = Options.ensure(session)
     end
