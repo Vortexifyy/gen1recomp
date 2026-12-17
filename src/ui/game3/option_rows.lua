@@ -116,12 +116,17 @@ local function buildRows(ctx, skip)
         end
         index = ((index - 1 + (dir < 0 and -1 or 1)) % #SHINY_RATES) + 1
         local blockId = Options.blockId(c.session)
-        local engine = Options.engine(c.session)
+        local engine = (c.game and c.game.options) or Options.engine(c.session)
         if type(engine) == "table" then
-          -- Always write to the canonical engine block. A session can hold a
-          -- detached options table after a runtime/session transition.
+          -- The Game3 owner is authoritative; the runtime may hold a
+          -- different session object after a save/adopt transition.
           options = Options.block(engine, blockId)
-          c.session.options = options
+          Options.bind(c.session, engine)
+          local Runtime = package.loaded["src.core.game3.runtime"]
+          local activeSession = Runtime and Runtime.getSession and Runtime.getSession()
+          if activeSession and activeSession ~= c.session then
+            Options.bind(activeSession, engine)
+          end
         end
         options.shinyRate = SHINY_RATES[index]
         local engineBlock = type(engine) == "table" and engine[blockId] or nil
