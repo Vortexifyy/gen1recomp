@@ -125,7 +125,7 @@ local function buildRows(ctx, skip)
         end
         options.shinyRate = SHINY_RATES[index]
         local engineBlock = type(engine) == "table" and engine[blockId] or nil
-        local line = string.format("menu shinyRate=%d version=%s block=%s engineRate=%s\\n",
+        local line = string.format("menu shinyRate=%d version=%s block=%s engineRate=%s\n",
           options.shinyRate, tostring(c.session and c.session.version),
           tostring(blockId), tostring(type(engineBlock) == "table" and engineBlock.shinyRate or nil))
         local dir = love and love.filesystem and love.filesystem.getSaveDirectory
