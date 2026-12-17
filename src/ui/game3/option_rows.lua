@@ -100,7 +100,7 @@ local function buildRows(ctx, skip)
       value = function() return "1/512" end,
     })
   elseif version == "emerald" then
-    local SHINY_RATES = { 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192 }
+    local SHINY_RATES = { 1, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192 }
     local function activeEmeraldOptions(c)
       local blockId = Options.blockId(c.session)
       local engine = (c.game and c.game.options) or Options.engine(c.session)
