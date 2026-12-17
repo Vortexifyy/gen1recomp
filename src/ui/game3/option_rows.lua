@@ -116,6 +116,14 @@ local function buildRows(ctx, skip)
         end
         index = ((index - 1 + (dir < 0 and -1 or 1)) % #SHINY_RATES) + 1
         options.shinyRate = SHINY_RATES[index]
+        local line = string.format("menu shinyRate=%d version=%s block=%s\\n",
+          options.shinyRate, tostring(c.session and c.session.version),
+          tostring(Options.blockId(c.session)))
+        local dir = love and love.filesystem and love.filesystem.getSaveDirectory
+          and love.filesystem.getSaveDirectory()
+        local file = io.open((dir and (dir .. "/shiny_diagnostics.txt")) or "shiny_diagnostics.txt", "a")
+        if file then file:write(line); file:close() end
+        print("[emerald shiny rate] " .. line:gsub("\\n$", ""))
         return true
       end,
     })
