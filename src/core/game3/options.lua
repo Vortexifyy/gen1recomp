@@ -14,7 +14,8 @@ Options.DEFAULTS = {
   sound = 0,         -- 0=MONO 1=STEREO
   buttonMode = 0,    -- 0=HELP 1=LR 2=L=A
   frameType = 0,
-  -- Custom shiny denominator for Ruby/Sapphire; 8192 preserves Gen 3 odds.
+  -- Custom shiny denominator for supported Gen 3 games.
+  -- FireRed/LeafGreen offer 1, 8, 512, and 8192; 512 is the default.
   shinyRate = 512,
   voidFill = "map",
 }

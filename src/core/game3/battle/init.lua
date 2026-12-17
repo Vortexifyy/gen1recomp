@@ -321,7 +321,8 @@ local function foe_mon_from(foe, link, trainerPolicy, wild)
     shinyRateLocked = wild and (function()
       local Runtime = package.loaded["src.core.game3.runtime"]
       local session = Runtime and Runtime.getSession and Runtime.getSession()
-      return session and (session.version == "ruby" or session.version == "sapphire" or session.version == "emerald") or false
+      return session and (session.version == "ruby" or session.version == "sapphire"
+        or session.version == "emerald" or session.version == "firered" or session.version == "leafgreen") or false
     end)() or false,
     nature = foe.nature or (Pokemon.natureId and Pokemon.natureId(personality)) or 0,
     ability = foe.ability or foe.abilityId,

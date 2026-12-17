@@ -106,6 +106,26 @@ local function buildRows(ctx, skip)
       id = "shinyRate", label = Strings("SHINY RATE"),
       value = function() return "1/512" end,
     })
+  elseif version == "firered" or version == "leafgreen" then
+    local rates = { 1, 8, 512, 8192 }
+    add({
+      id = "shinyRate", label = Strings("SHINY RATE"),
+      value = function(c)
+        local rate = tonumber(Options.block(c.options, Options.blockId(c.session)).shinyRate) or 512
+        return "1/" .. tostring(rate)
+      end,
+      step = function(c, dir)
+        local options = Options.block(c.options, Options.blockId(c.session))
+        local current = tonumber(options.shinyRate) or 512
+        local index = 3
+        for i, rate in ipairs(rates) do
+          if rate == current then index = i break end
+        end
+        index = ((index - 1 + (dir < 0 and -1 or 1)) % #rates) + 1
+        options.shinyRate = rates[index]
+        return true
+      end,
+    })
   end
 
   add({

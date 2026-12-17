@@ -243,7 +243,7 @@ function Party.giveMon(session, species, level, nickname, opts)
     -- gifts too. Wild encounters already opt in through their own creation path.
     -- Keep Ruby/Sapphire and other versions on their existing behavior.
     shinyRateLocked = (opts and opts.shinyRateLocked == true)
-      or (session.version == "emerald"),
+      or (session.version == "emerald" or session.version == "firered" or session.version == "leafgreen"),
     nature = Pokemon.natureId and Pokemon.natureId(personality) or 0,
     ivs = ivs,
     evs = { hp = 0, atk = 0, def = 0, spe = 0, spa = 0, spd = 0 },
