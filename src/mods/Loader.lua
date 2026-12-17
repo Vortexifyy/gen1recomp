@@ -2212,6 +2212,11 @@ function Loader:load(data, opts)
   -- engine call sites reach these buses -- and this error feed, for failures
   -- that only surface at play time -- through Runtime from here on
   Runtime.install(self.events, self.hooks, self.errors)
+  -- The launcher-wide collection listens to the same confirmed-capture event
+  -- emitted by the Gen 1, Gen 2 and Gen 3 catch paths.
+  self.events:on("pokemon.caught", function(payload)
+    require("src.import.PokedexCollection").recordCaught(payload)
+  end, 1000, "launcher.pokedex")
   -- before _validate: a mod that is not running on this generation should not
   -- also be reported for a missing entry file it will never be asked for
   self:_gateGeneration()
