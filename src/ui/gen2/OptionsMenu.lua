@@ -520,14 +520,9 @@ local ROWS = {
   { label = Strings.source("SHINY RATE"), key = "shinyRate", port = true,
     cycle = function(options, delta)
       local ShinyOdds = require("src.core.gen2.ShinyOdds")
-      local rates = ShinyOdds.RATES
-      local current, index = ShinyOdds.normalize(options.shinyRate), 1
-      for i, rate in ipairs(rates) do
-        if rate == current then index = i break end
-      end
-      index = ((index - 1 + (delta < 0 and -1 or 1)) % #rates) + 1
-      options.shinyRate = rates[index]
-      ShinyOdds.setRate(options.shinyRate)
+      -- Gen 2 shiny odds are locked to the verified 1/512 rate.
+      options.shinyRate = 512
+      ShinyOdds.setRate(512)
     end,
     text = function(options)
       local rate = require("src.core.gen2.ShinyOdds").normalize(options.shinyRate)
