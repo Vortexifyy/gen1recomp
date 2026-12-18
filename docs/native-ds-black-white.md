@@ -13,29 +13,49 @@ untouched.
 
 ## Upstream foundation
 
-The current upstream foundation is
-[Project Holon's eidos](https://github.com/Project-Holon/eidos), built on its
+The upstream foundation is Project Holon's
+[eidos](https://github.com/Project-Holon/eidos), built on its
 [Aletheia Black/White decompilation](https://github.com/Project-Holon/aletheia).
 
 - Aletheia reports byte-identical rebuilds of both Black and White from a
   player-provided ROM dump.
 - Eidos compiles the decompiled game code for the host platform and supplies
   replacements for DS hardware; it is not an emulator.
-- Eidos currently supports English, French, German, Italian, and Spanish
-  Black/White ROMs on Windows, macOS, Linux, Android, and iOS.
-- Its desktop builds include high-resolution 3D rendering, anti-aliasing,
+- Eidos supports English, French, German, Italian, and Spanish Black/White
+  ROMs. Japanese and Korean releases are not currently supported.
+- Desktop features include high-resolution 3D rendering, anti-aliasing,
   widescreen single-screen and classic dual-screen layouts, configurable
-  controls, and fast-forward.
+  controls, fast-forward, mods, and separate Black/White save profiles.
+- The current pinned validation target is Eidos **v0.2.9** (released
+  2026-12-06), with matching Aletheia revision
+  `4b68101e880fc0f8dae6565a4ebf6a8fc88bd491`.
 - Eidos is MIT-licensed. Aletheia's repository does not declare a standard
   SPDX license, so its source and generated game code must not be copied into
   G1R unless its licensing terms are reviewed and compatible.
 
-G1R should consume Eidos as a separately built native game component rather
-than copying its engine or decompiled game source into the Lua/LÖVE2D tree.
-The Eidos executable will own the game window and rendering loop. G1R can
-provide the unified library/launcher experience and start that executable as
-a native child process. This preserves Eidos's platform layer and avoids
-trying to embed an SDL renderer inside LÖVE2D.
+### Distribution and launcher handoff
+
+Eidos publishes a standalone Windows ZIP:
+`eidos-standalone-0.2.9-windows.zip`. It contains the native game executable;
+the user supplies their own supported `.nds` ROM on first run.
+
+Since Eidos v0.2.8, the standalone archive also includes a
+`recomplauncher.json` manifest. That manifest documents the supported ROM
+inputs, Black/White game entries, launch arguments, separate save paths, and
+window/layout settings. This is useful reference material for G1R's adapter,
+but it does **not** make Eidos automatically appear in G1R's own LÖVE2D
+launcher: G1R still needs its own native-process launch and setup UI.
+
+G1R already has a Gen 5 Black/White *asset importer* for battle sprites. That
+importer is not a playable game backend and must remain separate from this
+native Eidos launch integration.
+
+G1R should consume Eidos as a separately distributed native game component
+rather than copying its engine or decompiled game source into the Lua/LÖVE2D
+tree. Eidos owns its game window and rendering loop. G1R provides the unified
+library/launcher experience and starts Eidos as a native child process. This
+preserves Eidos's platform layer and avoids embedding an SDL renderer inside
+LÖVE2D.
 
 ## Integration constraints
 
@@ -46,29 +66,38 @@ trying to embed an SDL renderer inside LÖVE2D.
    or save handling as part of the DS work.
 4. Keep Black and White saves and extracted data separate from existing G1R
    game data.
-5. Pin the Eidos release/revision and its matching Aletheia revision. Do not
-   silently follow upstream `main`.
-6. Verify the Windows launch, first-run ROM setup, save persistence, and
-   clean return to G1R before calling the integration complete.
+5. Pin the Eidos release and matching Aletheia revision. Do not silently
+   follow upstream `main`.
+6. Verify Windows first-run ROM verification/extraction, game startup,
+   controls, save persistence, and clean return to G1R before calling the
+   integration complete.
+7. Treat the Eidos executable as a separately installed component. Do not
+   silently download or execute an unverified binary; show its version and
+   provide a clear install/update path.
 
 ## Milestones
 
-### 1. Validate the native backend
+### 1. Validate the native backend (current milestone)
 
-- Confirm the current Eidos Windows release and its supported Black/White ROM
-  revisions.
-- Build or install the official standalone Eidos game package on Windows.
-- Test first-run ROM verification/extraction, game startup, controls, saves,
-  and relaunch.
-- Record the exact Eidos and Aletheia versions used.
+- Use the official Eidos v0.2.9 standalone Windows ZIP.
+- Extract it to a dedicated folder and launch `eidos.exe`.
+- On first run, select the player's own supported Black or White `.nds` ROM
+  and allow Eidos to verify and extract its data.
+- Confirm the title screen/game starts, controls work, and a save survives
+  closing and reopening Eidos.
+- Record the exact ROM language/revision and Eidos version tested.
 
 ### 2. Add G1R launcher integration
 
-- Add a separate Nintendo DS / Black & White entry in G1R's launcher.
-- Detect or install a supported Eidos standalone build without requiring the
-  user to manage a second launcher.
-- Start Eidos as a native process and return cleanly to G1R when it exits.
+- Add separate Pokémon Black and Pokémon White entries in G1R's launcher.
+- Add a setup flow that locates or installs the pinned Eidos standalone
+  package and hands the player's ROM to Eidos for its own verification and
+  extraction.
+- Start Eidos as a native process, wait for it to exit, and return cleanly to
+  G1R.
 - Keep Eidos profiles and saves in their own dedicated data directory.
+- Reuse the upstream `recomplauncher.json` manifest as a reference for
+  supported inputs, per-version launch arguments, saves, and display options.
 
 ### 3. Polish the shared experience
 
@@ -79,7 +108,9 @@ trying to embed an SDL renderer inside LÖVE2D.
 
 ## Current status
 
-Research and branch setup are complete. No Eidos binary has yet been built or
-run on the target Windows machine, and no game has yet been launched through
-G1R. The first implementation task is validating the upstream native backend
-and its Windows distribution/ROM handoff before changing launcher behavior.
+Research, branch setup, and the integration plan are complete. The latest
+upstream release and its launcher manifest have now been checked. No Eidos
+binary has yet been run on the target Windows machine, and no game has yet
+been launched through G1R. The next required gate is validating Eidos v0.2.9
+with the player's own ROM on Windows; launcher code should follow that test,
+not precede it.
