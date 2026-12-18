@@ -2657,6 +2657,12 @@ local function padPressedBody(self, joystick, button)
     end)
     selectHeld = ok and down == true
   end
+  -- Capture R3 before a screen can consume the pad event. Input tracks
+  -- the held state and Game2's logic tick performs the timed soft reset.
+  if button == "rightstick" then
+    Input:gamepadpressed(joystick, button)
+    return
+  end
   local top = self.stack and self.stack:top()
   if top and top.onGamepadPressed then
     top:onGamepadPressed(button)
