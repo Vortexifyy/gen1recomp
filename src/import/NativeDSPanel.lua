@@ -43,19 +43,21 @@ function Panel.draw(imp, x, y, w, h, m)
     "Eidos version: v" .. NativeDS.EIDOS_VERSION, PAL.muted, "small")
   rowY = rowY + math.floor(126 * scale) + gap
 
+  local bundled = NativeDS.isBundled()
   local configured = NativeDS.isConfigured()
-  local status = configured and "Eidos executable configured." or "Eidos is not configured yet."
+  local status = bundled and "Bundled Eidos v" .. NativeDS.EIDOS_VERSION .. " is ready."
+    or (configured and "External Eidos executable configured." or "Bundled Eidos engine not found.")
   text(x, rowY, status, configured and PAL.green or PAL.yellow, "body")
   rowY = rowY + math.floor(28 * scale)
 
   View.btn(imp, x, rowY, math.min(w, math.floor(300 * scale)), btnH,
-    "native-ds-locate", configured and "Change Eidos location" or "Locate eidos.exe", {
+    "native-ds-locate", bundled and "Choose a different Eidos copy" or (configured and "Change Eidos location" or "Locate eidos.exe"), {
       kind = "accent",
       action = function()
         local id = HostPicker.start(pickCommands())
         if id then
           imp._nativeDsPicker = id
-          imp._nativeDsNotice = "Choose eidos.exe from the extracted Eidos standalone folder."
+          imp._nativeDsNotice = "Choose eidos.exe to override the bundled engine."
         else
           imp._nativeDsNotice = "Could not open the Windows file picker."
         end
