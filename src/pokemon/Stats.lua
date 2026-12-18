@@ -8,17 +8,58 @@ local Stats = {}
 local ORDER = { "hp", "attack", "defense", "speed", "special" }
 Stats.ORDER = ORDER
 
-function Stats.randomDVs(rng)
-  rng = rng or love.math.random
-  local dvs = {
-    attack = rng(0, 15),
-    defense = rng(0, 15),
-    speed = rng(0, 15),
-    special = rng(0, 15),
-  }
+-- Gen 1 has no native shiny flag, but the project already uses the
+-- Gen 2 DV pattern as its virtual shiny convention:
+-- Defense/Speed/Special = 10; Attack = 2,3,6,7,10,11,14,15.
+local SHINY_ATTACK = { 2, 3, 6, 7, 10, 11, 14, 15 }
+local SHINY_ATTACK_SET = {}
+for _, attack in ipairs(SHINY_ATTACK) do SHINY_ATTACK_SET[attack] = true end
+
+function Stats.isShiny(dvs)
+  if type(dvs) ~= "table" then return false end
+  return (dvs.defense or 0) == 10
+     and (dvs.speed or 0) == 10
+     and (dvs.special or 0) == 10
+     and SHINY_ATTACK_SET[dvs.attack or 0] == true
+end
+
+local function finishDVs(dvs)
   dvs.hp = (dvs.attack % 2) * 8 + (dvs.defense % 2) * 4 +
            (dvs.speed % 2) * 2 + (dvs.special % 2)
   return dvs
+end
+
+function Stats.randomDVs(rng, shinyRate)
+  rng = rng or love.math.random
+  local rate = tonumber(shinyRate)
+  local allowed = { [1] = true, [8] = true, [512] = true, [8192] = true }
+  if not allowed[rate] then
+    local dvs = {
+      attack = rng(0, 15), defense = rng(0, 15),
+      speed = rng(0, 15), special = rng(0, 15),
+    }
+    return finishDVs(dvs), Stats.isShiny(dvs)
+  end
+
+  -- Make the configured probability exact. A successful roll receives the
+  -- virtual shiny DV pattern; a failed roll is conditioned not to roll shiny
+  -- naturally, avoiding an extra 1/8192 chance on top of the selected rate.
+  if rng(1, rate) == 1 then
+    local dvs = {
+      attack = SHINY_ATTACK[rng(1, #SHINY_ATTACK)],
+      defense = 10, speed = 10, special = 10,
+    }
+    return finishDVs(dvs), true
+  end
+
+  local dvs
+  repeat
+    dvs = {
+      attack = rng(0, 15), defense = rng(0, 15),
+      speed = rng(0, 15), special = rng(0, 15),
+    }
+  until not Stats.isShiny(dvs)
+  return finishDVs(dvs), false
 end
 
 local function calcOne(base, dv, statExp, level, isHP)
