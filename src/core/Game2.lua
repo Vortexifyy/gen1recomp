@@ -2579,6 +2579,9 @@ end
 -- left.
 function Game2:applyOptions()
   local options = self.options or {}
+  local ShinyOdds = require("src.core.gen2.ShinyOdds")
+  options.shinyRate = ShinyOdds.normalize(options.shinyRate)
+  ShinyOdds.setRate(options.shinyRate)
   require("src.core.FaithfulRes").setNativeSize(160, 144)
   Music.applyOptions(options)
   require("src.core.Sound").applyOptions(options)
