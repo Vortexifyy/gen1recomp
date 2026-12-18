@@ -535,8 +535,8 @@ function Mon.new(data, species, level, opts)
     -- remain exactly as authored.
     if opts.shiny == nil then
       local ShinyOdds = require("src.core.gen2.ShinyOdds")
-      local roll
-      dvs, _, roll = ShinyOdds.apply(dvs, Mon.randomDVs)
+      local adjusted, _, roll = ShinyOdds.apply(dvs, Mon.randomDVs)
+      dvs = adjusted
       ShinyOdds.record(GameVersion.get(), species, level, dvs, roll)
     end
   end
