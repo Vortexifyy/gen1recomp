@@ -51,9 +51,9 @@ G1R already has a Gen 5 Black/White *asset importer* for battle sprites. That
 importer is not a playable game backend and must remain separate from this
 native Eidos launch integration.
 
-G1R should consume Eidos as a separately distributed native game component
-rather than copying its engine or decompiled game source into the Lua/LÖVE2D
-tree. Eidos owns its game window and rendering loop. G1R provides the unified
+G1R should distribute Eidos as a separately packaged native component beside
+the G1R executable, rather than copying its engine or decompiled game source
+into the Lua/LÖVE2D tree. Eidos owns its game window and rendering loop. G1R provides the unified
 library/launcher experience and starts Eidos as a native child process. This
 preserves Eidos's platform layer and avoids embedding an SDL renderer inside
 LÖVE2D.
@@ -97,8 +97,8 @@ LÖVE2D.
 - Retain an optional external executable override for development/testing.
 - Let Eidos request and verify the player's ROM on first launch.
 - Start Eidos as a native process using G1R's existing Windows process API.
-  Eidos owns its window; G1R remains available behind it. A future lifecycle
-  pass may add explicit wait/return handling if needed.
+  Eidos owns its window; G1R closes after a successful launch to prevent input
+  from reaching both applications.
 - Keep Eidos profiles and saves in their own dedicated data directory.
 - Reuse the upstream `recomplauncher.json` manifest as a reference for
   supported inputs, per-version launch arguments, saves, and display options.
@@ -112,15 +112,16 @@ LÖVE2D.
 
 ## Current status
 
-Research, branch setup, initial UI wiring, and Windows bundle-script integration are complete. The user has
-validated Eidos v0.2.9 on Windows: the game starts and saves persist after
-closing and reopening Eidos. `src/core/NativeDS.lua` automatically discovers the bundled `eidos/eidos.exe`
-and retains an explicit path as a development override. Both Windows
+Research, branch setup, initial UI wiring, and Windows bundle-script integration
+are complete. The user has validated Eidos v0.2.9 on Windows: the game starts
+and saves persist after closing and reopening Eidos. `src/core/NativeDS.lua`
+automatically discovers the bundled `eidos/eidos.exe` and retains an explicit
+path as a development override. Both Windows
 packaging scripts download the pinned Eidos v0.2.9 archive and verify its
 SHA-256 digest before extraction. The package includes Eidos MIT licensing
 and upstream notice. `src/import/NativeDSPanel.lua`
 adds an executable picker, Remaster/Classic/Game layout selection, window-mode
 selection, and separate Play Black / Play White actions. `LauncherView.lua`
 adds a **DS GAMES** tab that opens this panel. Eidos still owns ROM verification,
-extraction, profiles, saves, and its own game window. The G1R UI, bundled Windows archive, and process launch have not yet been
-runtime-tested together.
+extraction, profiles, saves, and its own game window. The G1R UI, bundled Windows
+archive, and process launch have not yet been runtime-tested together.
