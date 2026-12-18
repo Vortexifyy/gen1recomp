@@ -24,7 +24,7 @@ for _, rate in ipairs({ 1, 8, 512, 8192 }) do
   eq(dvs.defense, 10, "shiny Defense DV is 10")
   eq(dvs.speed, 10, "shiny Speed DV is 10")
   eq(dvs.special, 10, "shiny Special DV is 10")
-  eq(dvs.hp, (dvs.attack % 2) * 8 + 4 + 2 + 0,
+  eq(dvs.hp, (dvs.attack % 2) * 8,
     "HP DV is recalculated from the shiny DVs")
 end
 
