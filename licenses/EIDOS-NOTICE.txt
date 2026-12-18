@@ -1,0 +1,12 @@
+Eidos v0.2.9
+Copyright (c) 2026 Oukil Ilias
+Project: https://github.com/Project-Holon/eidos
+
+Eidos is an unofficial fan project and is not affiliated with or endorsed by
+Nintendo, Game Freak, Creatures Inc., or The Pokémon Company. It contains no
+copyrighted game assets. The user must provide their own legally obtained
+copy of Pokémon Black or White.
+
+Pokémon and Nintendo DS are trademarks of their respective owners.
+
+Eidos is distributed under the MIT License. See LICENSE.txt.
