@@ -7,7 +7,7 @@
 -- stamping a visual flag, so caught Pokémon remain genuinely shiny in saves.
 local ShinyOdds = {}
 
-ShinyOdds.RATES = { 1, 8, 512, 8192 }
+ShinyOdds.RATES = { 512 }
 local rate = 512
 local ATTACK_DVS = { 2, 3, 6, 7, 10, 11, 14, 15 }
 
