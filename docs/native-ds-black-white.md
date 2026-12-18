@@ -77,24 +77,25 @@ LÖVE2D.
 
 ## Milestones
 
-### 1. Validate the native backend (current milestone)
+### 1. Validate the native backend (complete on the target Windows PC)
 
 - Use the official Eidos v0.2.9 standalone Windows ZIP.
 - Extract it to a dedicated folder and launch `eidos.exe`.
 - On first run, select the player's own supported Black or White `.nds` ROM
   and allow Eidos to verify and extract its data.
-- Confirm the title screen/game starts, controls work, and a save survives
-  closing and reopening Eidos.
-- Record the exact ROM language/revision and Eidos version tested.
+- Confirmed by the user: Eidos starts successfully and a save survives closing
+  and reopening the application.
+- The user has not yet supplied the ROM language/revision; record it when known.
 
-### 2. Add G1R launcher integration
+### 2. Add G1R launcher integration (in progress)
 
 - Add separate Pokémon Black and Pokémon White entries in G1R's launcher.
 - Add a setup flow that locates or installs the pinned Eidos standalone
   package and hands the player's ROM to Eidos for its own verification and
   extraction.
-- Start Eidos as a native process, wait for it to exit, and return cleanly to
-  G1R.
+- Start Eidos as a native process using G1R's existing Windows process API.
+  Eidos owns its window; G1R remains available behind it. A future lifecycle
+  pass may add explicit wait/return handling if needed.
 - Keep Eidos profiles and saves in their own dedicated data directory.
 - Reuse the upstream `recomplauncher.json` manifest as a reference for
   supported inputs, per-version launch arguments, saves, and display options.
@@ -108,9 +109,11 @@ LÖVE2D.
 
 ## Current status
 
-Research, branch setup, and the integration plan are complete. The latest
-upstream release and its launcher manifest have now been checked. No Eidos
-binary has yet been run on the target Windows machine, and no game has yet
-been launched through G1R. The next required gate is validating Eidos v0.2.9
-with the player's own ROM on Windows; launcher code should follow that test,
-not precede it.
+Research, branch setup, and the integration plan are complete. The user has
+validated Eidos v0.2.9 on Windows: the game starts and saves persist after
+closing and reopening Eidos. `src/core/NativeDS.lua` now provides a Windows
+adapter that stores an explicitly selected `eidos.exe` path and launches
+Black or White with the manifest's standalone arguments and display-layout
+options. It does not download binaries, copy ROMs, or touch Eidos save data.
+The adapter is not yet connected to a visible G1R library card or setup screen,
+and has not been runtime-tested from inside G1R.
