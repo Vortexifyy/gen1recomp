@@ -70,5 +70,54 @@ local vanillaHit, vanillaSuccess = ShinyOdds.apply(
 eq(vanillaSuccess, true, "1/8192 can succeed")
 check(shiny(vanillaHit), "1/8192 success gets native shiny DVs")
 
+-- The actual party-member builder must apply the odds before deriving
+-- HP/stat values, and the resulting mon must carry the shiny flag the Gen 2
+-- battle/summary/box palette paths already consume.
+do
+  local GameVersion = require("src.core.GameVersion")
+  local oldVersion, oldLove = GameVersion.get(), love
+  local data = {
+    pokemon = {
+      TESTMON = {
+        name = "TESTMON",
+        baseStats = {
+          hp = 50, attack = 50, defense = 50, speed = 50,
+          specialAttack = 50, specialDefense = 50,
+        },
+        types = { "NORMAL" },
+      },
+    },
+    moves = {},
+  }
+  local function build(version, rate, values)
+    GameVersion.set(version)
+    ShinyOdds.setRate(rate)
+    local index = 0
+    love = { math = { random = function(low, high)
+      index = index + 1
+      local value = values[index]
+      return value == nil and low or value
+    end } }
+    return assert(Mon.new(data, "TESTMON", 5))
+  end
+
+  for _, version in ipairs({ "gold", "silver", "crystal" }) do
+    local forcedMon = build(version, 1, { 0, 0, 0, 0, 1, 1 })
+    check(forcedMon.shiny, version .. " generated mon is visibly shiny")
+    check(shiny(forcedMon.dvs), version .. " generated mon has native shiny DVs")
+
+    local normalMon = build(version, 8, { 1, 2, 3, 4, 2 })
+    eq(normalMon.shiny, false, version .. " failed roll stays non-shiny")
+    check(not shiny(normalMon.dvs), version .. " failed roll has ordinary DVs")
+
+    local inheritedDvs = { attack = 7, defense = 10, speed = 10, special = 10 }
+    local inherited = Mon.new(data, "TESTMON", 5, { dvs = inheritedDvs })
+    check(inherited.shiny, version .. " existing shiny DVs stay shiny")
+    eq(inherited.dvs.attack, 7, version .. " existing DVs are not rerolled")
+  end
+  GameVersion.set(oldVersion)
+  love = oldLove
+end
+
 ShinyOdds.setRate(oldRate)
 S.finish()
