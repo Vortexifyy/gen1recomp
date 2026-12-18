@@ -79,10 +79,12 @@ function NativeDS.configure(executable)
   if not (fs and fs.createDirectory and fs.write) then
     return nil, "G1R cannot access its settings folder."
   end
-  local okDir = pcall(fs.createDirectory, "native-ds")
-  if not okDir then return nil, "Could not create the Native DS settings folder." end
+  local okDir, created = pcall(fs.createDirectory, "native-ds")
+  if not okDir or created == false then
+    return nil, "Could not create the Native DS settings folder."
+  end
   local okWrite, result = pcall(fs.write, CONFIG_FILE, executable)
-  if not okWrite or not result then
+  if not okWrite or result == false or result == nil then
     return nil, "Could not save the Eidos executable path."
   end
   return true
