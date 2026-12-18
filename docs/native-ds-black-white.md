@@ -36,8 +36,9 @@ The upstream foundation is Project Holon's
 ### Distribution and launcher handoff
 
 Eidos publishes a standalone Windows ZIP:
-`eidos-standalone-0.2.9-windows.zip`. It contains the native game executable;
-the user supplies their own supported `.nds` ROM on first run.
+`eidos-standalone-0.2.9-windows.zip`. G1R pins this release and verifies its
+SHA-256 digest before extracting it into the Windows distribution under
+`eidos/`. The user supplies their own supported `.nds` ROM on first run.
 
 Since Eidos v0.2.8, the standalone archive also includes a
 `recomplauncher.json` manifest. That manifest documents the supported ROM
@@ -71,9 +72,9 @@ LÖVE2D.
 6. Verify Windows first-run ROM verification/extraction, game startup,
    controls, save persistence, and clean return to G1R before calling the
    integration complete.
-7. Treat the Eidos executable as a separately installed component. Do not
-   silently download or execute an unverified binary; show its version and
-   provide a clear install/update path.
+7. Bundle only a pinned official Eidos release. Verify its published SHA-256
+   digest before extraction, and include its MIT license and upstream notice.
+   Never bundle ROMs or extracted game data.
 
 ## Milestones
 
@@ -91,8 +92,10 @@ LÖVE2D.
 
 - Add separate Pokémon Black and Pokémon White launch actions in G1R's new
   **DS GAMES** launcher tab.
-- Add a setup flow that locates the pinned Eidos standalone executable and
-  lets Eidos request and verify the player's ROM on first launch.
+- Include the pinned, checksum-verified Eidos v0.2.9 Windows build in both
+  Windows packaging scripts; locate the bundled executable automatically.
+- Retain an optional external executable override for development/testing.
+- Let Eidos request and verify the player's ROM on first launch.
 - Start Eidos as a native process using G1R's existing Windows process API.
   Eidos owns its window; G1R remains available behind it. A future lifecycle
   pass may add explicit wait/return handling if needed.
@@ -109,13 +112,15 @@ LÖVE2D.
 
 ## Current status
 
-Research, branch setup, and the initial UI wiring are complete. The user has
+Research, branch setup, initial UI wiring, and Windows bundle-script integration are complete. The user has
 validated Eidos v0.2.9 on Windows: the game starts and saves persist after
-closing and reopening Eidos. `src/core/NativeDS.lua` stores an explicitly
-selected `eidos.exe` path and launches Black or White with arguments confirmed
-against Eidos v0.2.9's `recomplauncher.json` manifest. `src/import/NativeDSPanel.lua`
+closing and reopening Eidos. `src/core/NativeDS.lua` automatically discovers the bundled `eidos/eidos.exe`
+and retains an explicit path as a development override. Both Windows
+packaging scripts download the pinned Eidos v0.2.9 archive and verify its
+SHA-256 digest before extraction. The package includes Eidos MIT licensing
+and upstream notice. `src/import/NativeDSPanel.lua`
 adds an executable picker, Remaster/Classic/Game layout selection, window-mode
 selection, and separate Play Black / Play White actions. `LauncherView.lua`
 adds a **DS GAMES** tab that opens this panel. Eidos still owns ROM verification,
-extraction, profiles, saves, and its own game window. The UI and process launch
-have not yet been runtime-tested from inside G1R.
+extraction, profiles, saves, and its own game window. The G1R UI, bundled Windows archive, and process launch have not yet been
+runtime-tested together.
