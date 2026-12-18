@@ -296,6 +296,24 @@ local function buildRows(game)
         g.save.options.ruleset = ids[wrapIndex(i - 1 + dir, #ids) + 1]
         return true
       end },
+    { id = "shinyRate", label = Strings("SHINY RATE"),
+      value = function(g)
+        local rate = tonumber(g.save.options.shinyRate) or 512
+        local allowed = { [1] = true, [8] = true, [512] = true, [8192] = true }
+        if not allowed[rate] then rate = 512 end
+        return "1/" .. tostring(rate)
+      end,
+      step = function(g, dir)
+        local rates = { 1, 8, 512, 8192 }
+        local current = tonumber(g.save.options.shinyRate) or 512
+        local index = 3
+        for i, rate in ipairs(rates) do
+          if rate == current then index = i break end
+        end
+        index = wrapIndex(index - 1 + (dir or 1), #rates) + 1
+        g.save.options.shinyRate = rates[index]
+        return true
+      end },
     { id = "musicVol", label = Strings("MUSIC VOL"),
       value = function(g) return volLabel(g.save.options.musicVol) end,
       step = function(g, dir)
@@ -759,7 +777,7 @@ local GROUPS = {
 -- (a mod's row, the touch rows) keeps its flat position after these.
 local ORDER = {
   "group.speed", "controls", "group.video", "group.graphics", "group.audio",
-  "performance", "ruleset", "group.battle", "group.extras", "mods",
+  "performance", "ruleset", "shinyRate", "group.battle", "group.extras", "mods",
 }
 
 -- Each group replaced by one opener.
