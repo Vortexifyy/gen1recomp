@@ -323,6 +323,7 @@ Save.DEFAULT_OPTIONS = {
   print = "NORMAL",         -- LIGHTEST..DARKEST
   menuAccount = true,       -- show the start menu's description box
   frame = 1,                -- textbox frame 1-8
+  shinyRate = 512,          -- 1/1, 1/8, 1/512, or 1/8192
   -- Port options, not the cart's.  These are the same keys the Gen 1 save
   -- uses (src/core/SaveData.lua) and they drive the same shared modules, so
   -- a player's display and speed choices mean the same thing in both games.

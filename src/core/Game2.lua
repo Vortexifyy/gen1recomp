@@ -1327,10 +1327,13 @@ function Game2:load(opts)
     -- the queue alongside it.
     self.autoInput:step(self.input)
     self.input:step()
-    -- UpdateJoypad's soft reset (home/joypad.asm:99-102) is `and PAD_BUTTONS /
-    -- cp PAD_BUTTONS`, so the d-pad is masked off and the chord fires at once.
-    if self.input.isDown and self.input:isDown("a") and self.input:isDown("b")
-        and self.input:isDown("start") and self.input:isDown("select") then
+    -- R3 (right-stick click) uses the shared 16-frame soft-reset hold.
+    -- Keep Gen 2's original A+B+SELECT+START chord as an immediate fallback.
+    local stickReset = self.input.softResetStep
+      and self.input:softResetStep()
+    if stickReset or (self.input.isDown and self.input:isDown("a")
+        and self.input:isDown("b") and self.input:isDown("start")
+        and self.input:isDown("select")) then
       Input:reset()
       TouchControls:reset()
       self:softReset()
@@ -2579,6 +2582,9 @@ end
 -- left.
 function Game2:applyOptions()
   local options = self.options or {}
+  local ShinyOdds = require("src.core.gen2.ShinyOdds")
+  options.shinyRate = ShinyOdds.normalize(options.shinyRate)
+  ShinyOdds.setRate(options.shinyRate)
   require("src.core.FaithfulRes").setNativeSize(160, 144)
   Music.applyOptions(options)
   require("src.core.Sound").applyOptions(options)
@@ -2650,6 +2656,12 @@ local function padPressedBody(self, joystick, button)
       return joystick:isGamepadDown("back")
     end)
     selectHeld = ok and down == true
+  end
+  -- Capture R3 before a screen can consume the pad event. Input tracks
+  -- the held state and Game2's logic tick performs the timed soft reset.
+  if button == "rightstick" then
+    Input:gamepadpressed(joystick, button)
+    return
   end
   local top = self.stack and self.stack:top()
   if top and top.onGamepadPressed then

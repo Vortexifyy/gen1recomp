@@ -151,13 +151,16 @@ function Mon.wildItem(def, forceItem, random)
   return items[1]
 end
 
-function Mon.randomDVs()
+function Mon.randomDVs(random)
+  local function value()
+    return random and random(0, Mon.MAX_DV) or rand(0, Mon.MAX_DV)
+  end
   return {
     hp = nil, -- derived below
-    attack = rand(0, Mon.MAX_DV),
-    defense = rand(0, Mon.MAX_DV),
-    speed = rand(0, Mon.MAX_DV),
-    special = rand(0, Mon.MAX_DV),
+    attack = value(),
+    defense = value(),
+    speed = value(),
+    special = value(),
   }
 end
 
@@ -523,7 +526,20 @@ function Mon.new(data, species, level, opts)
   if opts.wild then
     item = Mon.wildItem(def, opts.forceItem, opts.random)
   end
-  local dvs = opts.dvs or Mon.randomDVs()
+  local generatedDvs = opts.dvs == nil
+  local dvs = opts.dvs
+  if generatedDvs then
+    dvs = Mon.randomDVs()
+    -- Only newly rolled Pokémon use configurable odds. Existing/inherited
+    -- DVs and scripted forced shinies (notably the Lake of Rage Gyarados)
+    -- remain exactly as authored.
+    if opts.shiny == nil then
+      local ShinyOdds = require("src.core.gen2.ShinyOdds")
+      local adjusted, _, roll = ShinyOdds.apply(dvs, Mon.randomDVs)
+      dvs = adjusted
+      ShinyOdds.record(GameVersion.get(), species, level, dvs, roll)
+    end
+  end
   dvs.hp = Mon.hpDV(dvs)
   local statExp = opts.statExp or Mon.newStatExp()
   local stats = Mon.stats(def.baseStats, dvs, level, statExp)

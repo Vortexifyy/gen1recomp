@@ -66,7 +66,7 @@ local FINITE_VALUE_SOURCES = {
   Strings.source("DISPLAY"), Strings.source("DISPLAY (%dHZ)"),
   Strings.source("ON"), Strings.source("4X"),
   Strings.source("AUDIO MODE"), Strings.source("BOTH"), Strings.source("EXT ONLY"),
-  Strings.source("GAME ONLY"),
+  Strings.source("GAME ONLY"), Strings.source("SHINY RATE"),
 }
 
 local function volLabel(v)
@@ -517,6 +517,17 @@ local ROWS = {
       white = Strings.source("WHITE"), black = Strings.source("BLACK"),
       world = Strings.source("WORLD"),
     } },
+  { label = Strings.source("SHINY RATE"), key = "shinyRate", port = true,
+    cycle = function(options, delta)
+      local ShinyOdds = require("src.core.gen2.ShinyOdds")
+      -- Gen 2 shiny odds are locked to the verified 1/512 rate.
+      options.shinyRate = 512
+      ShinyOdds.setRate(512)
+    end,
+    text = function(options)
+      local rate = require("src.core.gen2.ShinyOdds").normalize(options.shinyRate)
+      return "1/" .. tostring(rate)
+    end },
   { rom = 15, cancel = true },
 }
 
@@ -575,7 +586,7 @@ local GROUPS = {
     members = { "battleScene", "battleStyle", "battleLayout", "battleHud",
       "battleFit", "battleBg" } },
   { id = "group.extras", label = Strings.source("EXTRAS"),
-    members = { "zoom", "voidFill", "tilt" } },
+    members = { "zoom", "voidFill", "tilt", "shinyRate" } },
 }
 
 local ORDER = {
