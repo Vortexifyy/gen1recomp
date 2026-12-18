@@ -66,6 +66,32 @@ $LoveDir = Get-ChildItem $Extract -Directory | Select-Object -First 1
 Copy-Item (Join-Path $LoveDir.FullName "*.dll") $OutDir
 Copy-Item (Join-Path $LoveDir.FullName "license.txt") $OutDir -ErrorAction SilentlyContinue
 Copy-Item $TlsDll $OutDir
+# Bundle the pinned official Eidos standalone build, verifying its SHA-256
+# before extracting or distributing the executable.
+$EidosVersion = "0.2.9"
+$EidosArchiveName = "eidos-standalone-$EidosVersion-windows.zip"
+$EidosArchive = Join-Path $Cache $EidosArchiveName
+$EidosUrl = "https://github.com/Project-Holon/eidos/releases/download/v$EidosVersion/$EidosArchiveName"
+$EidosSha256 = "b442c5d5b53fa89cd1892503b15a9b35ac60ed23ae98b40e99afffe8252ef88c"
+if ((Test-Path $EidosArchive) -and ((Get-FileHash -Path $EidosArchive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $EidosSha256)) {
+  Write-Warning "Cached Eidos archive checksum mismatch; downloading a clean copy."
+  Remove-Item $EidosArchive -Force
+}
+if (-not (Test-Path $EidosArchive)) {
+  Write-Host "==> downloading official Eidos v$EidosVersion standalone Windows package"
+  Invoke-WebRequest -Uri $EidosUrl -OutFile $EidosArchive -UseBasicParsing
+}
+$ActualEidosSha256 = (Get-FileHash -Path $EidosArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($ActualEidosSha256 -ne $EidosSha256) { throw "Eidos v$EidosVersion checksum verification failed" }
+$EidosDir = Join-Path $OutDir "eidos"
+Remove-Item -Recurse -Force $EidosDir -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $EidosDir | Out-Null
+Expand-Archive -Path $EidosArchive -DestinationPath $EidosDir -Force
+if (-not (Test-Path (Join-Path $EidosDir "eidos.exe"))) { throw "Eidos archive layout changed: eidos.exe missing at archive root" }
+Copy-Item (Join-Path $Root "licenses\EIDOS-LICENSE.txt") (Join-Path $EidosDir "LICENSE.txt")
+Copy-Item (Join-Path $Root "licenses\EIDOS-NOTICE.txt") (Join-Path $EidosDir "THIRD-PARTY-NOTICE.txt")
+Write-Host "==> bundled verified Eidos v$EidosVersion"
+
 
 $out = [IO.File]::Create((Join-Path $OutDir "gen1recomp.exe"))
 try {
