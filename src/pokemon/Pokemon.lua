@@ -61,7 +61,7 @@ local function logShinyRoll(species, rate, dvs, shiny)
   local file = io.open(path, "a")
   if not file then return end
   file:write(string.format(
-    "game=%s species=%s rate=1/%d shiny=%s attack=%d defense=%d speed=%d special=%d hp=%d\\n",
+    "game=%s species=%s rate=1/%d shiny=%s attack=%d defense=%d speed=%d special=%d hp=%d\n",
     tostring(require("src.core.GameVersion").get()), tostring(species), rate,
     shiny and "true" or "false", dvs.attack or 0, dvs.defense or 0,
     dvs.speed or 0, dvs.special or 0, dvs.hp or 0))
