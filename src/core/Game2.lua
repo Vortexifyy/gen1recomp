@@ -1327,10 +1327,13 @@ function Game2:load(opts)
     -- the queue alongside it.
     self.autoInput:step(self.input)
     self.input:step()
-    -- UpdateJoypad's soft reset (home/joypad.asm:99-102) is `and PAD_BUTTONS /
-    -- cp PAD_BUTTONS`, so the d-pad is masked off and the chord fires at once.
-    if self.input.isDown and self.input:isDown("a") and self.input:isDown("b")
-        and self.input:isDown("start") and self.input:isDown("select") then
+    -- R3 (right-stick click) uses the shared 16-frame soft-reset hold.
+    -- Keep Gen 2's original A+B+SELECT+START chord as an immediate fallback.
+    local stickReset = self.input.softResetStep
+      and self.input:softResetStep()
+    if stickReset or (self.input.isDown and self.input:isDown("a")
+        and self.input:isDown("b") and self.input:isDown("start")
+        and self.input:isDown("select")) then
       Input:reset()
       TouchControls:reset()
       self:softReset()
