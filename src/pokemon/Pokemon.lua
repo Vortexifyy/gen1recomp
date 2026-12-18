@@ -53,10 +53,26 @@ function Pokemon.learnMovesFromDayCare(data, mon, speciesDef, startLevel, newLev
   end
 end
 
-function Pokemon.new(data, species, level, rng)
+local function logShinyRoll(species, rate, dvs, shiny)
+  local path = "shiny_diagnostics.txt"
+  if love and love.filesystem and love.filesystem.getSaveDirectory then
+    path = love.filesystem.getSaveDirectory() .. "/shiny_diagnostics.txt"
+  end
+  local file = io.open(path, "a")
+  if not file then return end
+  file:write(string.format(
+    "game=%s species=%s rate=1/%d shiny=%s attack=%d defense=%d speed=%d special=%d hp=%d\\n",
+    tostring(require("src.core.GameVersion").get()), tostring(species), rate,
+    shiny and "true" or "false", dvs.attack or 0, dvs.defense or 0,
+    dvs.speed or 0, dvs.special or 0, dvs.hp or 0))
+  file:close()
+end
+
+function Pokemon.new(data, species, level, rng, shinyRate)
   local def = data.pokemon[species]
   assert(def, "unknown species " .. tostring(species))
-  local dvs = Stats.randomDVs(rng)
+  local dvs, shiny = Stats.randomDVs(rng, shinyRate)
+  if shinyRate ~= nil then logShinyRoll(species, tonumber(shinyRate) or 512, dvs, shiny) end
   local stats = Stats.calc(def, level, dvs)
   local moves = {}
   for _, id in ipairs(Pokemon.movesAtLevel(def, level)) do
@@ -68,6 +84,7 @@ function Pokemon.new(data, species, level, rng)
     level = level,
     exp = Growth.expForLevel(def.growthRate, level, data.growth_rates),
     dvs = dvs,
+    shiny = shiny and true or false,
     statExp = { hp = 0, attack = 0, defense = 0, speed = 0, special = 0 },
     stats = stats,
     hp = stats.hp,
