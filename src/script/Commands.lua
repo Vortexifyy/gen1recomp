@@ -831,7 +831,9 @@ function Commands.give_pokemon(ctx, species, level, skipNickname, gotText)
   local Pokemon = require("src.pokemon.Pokemon")
   local Party = require("src.pokemon.Party")
   local Boxes = require("src.pokemon.Boxes")
-  local mon = Pokemon.new(ctx.game.data, species, level)
+  local shinyRate = ctx.save and ctx.save.options
+    and (tonumber(ctx.save.options.shinyRate) or 512) or 512
+  local mon = Pokemon.new(ctx.game.data, species, level, nil, shinyRate)
   if gift.nickname then
     local nick = require("src.core.TextClip").clip(gift.nickname, 10,
       require("src.render.Font").split)
