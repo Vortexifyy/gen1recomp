@@ -1,12 +1,9 @@
 -- Native Nintendo DS backend adapter for Project Holon's Eidos.
 --
--- Eidos is a separately installed native recompilation, not a DS emulator.
--- This module deliberately owns no ROM data or save data: Eidos keeps those
--- in its own per-user profiles. The launcher stores only the selected Eidos
--- executable path in G1R's save directory.
---
--- The launcher UI can call configure(path) after a file picker, then launch()
--- from a Pokémon Black / White library card.
+-- Eidos is a bundled native recompilation, not a DS emulator. Eidos owns
+-- ROM extraction, profiles, and save data. Release builds place eidos.exe in
+-- an "eidos" folder beside the G1R executable; a saved external path remains
+-- available as a development override.
 
 local Platform = require("src.core.Platform")
 
@@ -52,17 +49,32 @@ local function isFile(path)
   return true
 end
 
+local function bundledPath()
+  local WinApi = require("src.core.WinApi")
+  local modulePath = WinApi.modulePath()
+  local base = modulePath and WinApi.dirOf(modulePath)
+  if not base then return nil end
+  local candidate = base .. "\\eidos\\eidos.exe"
+  return isFile(candidate) and candidate or nil
+end
+
 function NativeDS.executablePath()
-  return savePath()
+  local configured = savePath()
+  if configured and isFile(configured) then return configured end
+  return bundledPath()
+end
+
+function NativeDS.isBundled()
+  return bundledPath() ~= nil
 end
 
 function NativeDS.isConfigured()
-  local path = savePath()
+  local path = NativeDS.executablePath()
   return path ~= nil and isFile(path)
 end
 
--- Store an explicit executable selected by the player. Never download or
--- execute an unverified binary automatically.
+-- Store an explicit executable for development/testing overrides. Release
+-- builds automatically discover the checksum-verified bundled Eidos copy.
 function NativeDS.configure(executable)
   if not Platform.isDesktop() then
     return nil, "Native Black/White launching is currently desktop-only."
@@ -98,9 +110,9 @@ function NativeDS.launch(game, options)
     return nil, "Native Black/White launching is currently desktop-only."
   end
 
-  local executable = savePath()
+  local executable = NativeDS.executablePath()
   if not executable or not isFile(executable) then
-    return nil, "Eidos is not configured. Locate eidos.exe from the official standalone package first."
+    return nil, "The bundled Eidos engine is missing. Reinstall G1R or select a valid eidos.exe."
   end
 
   local layout = NativeDS.LAYOUTS[options.layout or "remaster"]
