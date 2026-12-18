@@ -89,10 +89,10 @@ LÖVE2D.
 
 ### 2. Add G1R launcher integration (in progress)
 
-- Add separate Pokémon Black and Pokémon White entries in G1R's launcher.
-- Add a setup flow that locates or installs the pinned Eidos standalone
-  package and hands the player's ROM to Eidos for its own verification and
-  extraction.
+- Add separate Pokémon Black and Pokémon White launch actions in G1R's new
+  **DS GAMES** launcher tab.
+- Add a setup flow that locates the pinned Eidos standalone executable and
+  lets Eidos request and verify the player's ROM on first launch.
 - Start Eidos as a native process using G1R's existing Windows process API.
   Eidos owns its window; G1R remains available behind it. A future lifecycle
   pass may add explicit wait/return handling if needed.
@@ -109,11 +109,13 @@ LÖVE2D.
 
 ## Current status
 
-Research, branch setup, and the integration plan are complete. The user has
+Research, branch setup, and the initial UI wiring are complete. The user has
 validated Eidos v0.2.9 on Windows: the game starts and saves persist after
-closing and reopening Eidos. `src/core/NativeDS.lua` now provides a Windows
-adapter that stores an explicitly selected `eidos.exe` path and launches
-Black or White with the manifest's standalone arguments and display-layout
-options. It does not download binaries, copy ROMs, or touch Eidos save data.
-The adapter is not yet connected to a visible G1R library card or setup screen,
-and has not been runtime-tested from inside G1R.
+closing and reopening Eidos. `src/core/NativeDS.lua` stores an explicitly
+selected `eidos.exe` path and launches Black or White with arguments confirmed
+against Eidos v0.2.9's `recomplauncher.json` manifest. `src/import/NativeDSPanel.lua`
+adds an executable picker, Remaster/Classic/Game layout selection, window-mode
+selection, and separate Play Black / Play White actions. `LauncherView.lua`
+adds a **DS GAMES** tab that opens this panel. Eidos still owns ROM verification,
+extraction, profiles, saves, and its own game window. The UI and process launch
+have not yet been runtime-tested from inside G1R.
