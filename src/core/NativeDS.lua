@@ -120,6 +120,13 @@ function NativeDS.launch(game, options)
     cwd = WinApi.dirOf(executable),
   })
   if not ok then return nil, "G1R could not start Eidos. Check that the selected installation is complete." end
+
+  -- Eidos is a separate native game window. Leaving G1R running in the
+  -- background can cause overlapping keyboard/controller handling, so close
+  -- the launcher only after Windows confirms that Eidos was started.
+  if love and love.event and type(love.event.quit) == "function" then
+    love.event.quit()
+  end
   return true
 end
 
