@@ -301,6 +301,38 @@ build_mac() {
   say "macOS build: $zip_out"
 }
 
+# --------------------------------------------------------------- Eidos (Windows)
+EIDOS_VERSION="0.2.9"
+EIDOS_ARCHIVE="eidos-standalone-${EIDOS_VERSION}-windows.zip"
+EIDOS_URL="https://github.com/Project-Holon/eidos/releases/download/v${EIDOS_VERSION}/${EIDOS_ARCHIVE}"
+EIDOS_SHA256="b442c5d5b53fa89cd1892503b15a9b35ac60ed23ae98b40e99afffe8252ef88c"
+
+bundle_eidos_windows() { # $1 = G1R output directory
+  local out_dir="$1" archive="$CACHE/$EIDOS_ARCHIVE" actual_sha
+  if [ -f "$archive" ]; then
+    if command -v sha256sum >/dev/null 2>&1; then actual_sha="$(sha256sum "$archive" | awk '{print $1}')"
+    else actual_sha="$(shasum -a 256 "$archive" | awk '{print $1}')"
+    fi
+    if [ "$actual_sha" != "$EIDOS_SHA256" ]; then warn "cached Eidos checksum mismatch; re-downloading"; rm -f "$archive"; fi
+  fi
+  if [ ! -f "$archive" ]; then
+    say "downloading official Eidos v$EIDOS_VERSION standalone Windows package"
+    curl -fL --retry 3 --progress-bar "$EIDOS_URL" -o "$archive" || fail "Eidos download failed"
+  fi
+  if command -v sha256sum >/dev/null 2>&1; then actual_sha="$(sha256sum "$archive" | awk '{print $1}')"
+  else actual_sha="$(shasum -a 256 "$archive" | awk '{print $1}')"
+  fi
+  [ "$actual_sha" = "$EIDOS_SHA256" ] || fail "Eidos v$EIDOS_VERSION checksum verification failed"
+  unzip -tqq "$archive" >/dev/null 2>&1 || fail "Eidos archive is not a valid ZIP"
+  local eidos_dir="$out_dir/eidos"
+  rm -rf "$eidos_dir"; mkdir -p "$eidos_dir"
+  unzip -q "$archive" -d "$eidos_dir"
+  [ -f "$eidos_dir/eidos.exe" ] || fail "Eidos archive layout changed: eidos.exe missing at archive root"
+  cp "$ROOT/licenses/EIDOS-LICENSE.txt" "$eidos_dir/LICENSE.txt"
+  cp "$ROOT/licenses/EIDOS-NOTICE.txt" "$eidos_dir/THIRD-PARTY-NOTICE.txt"
+  say "bundled verified Eidos v$EIDOS_VERSION"
+}
+
 # --------------------------------------------------------------- Windows
 build_win() {
   say "building Windows (win64) app"
@@ -335,6 +367,8 @@ build_win() {
   cp "$love_dir"/*.dll "$out_dir"/
   cp "$love_dir"/license.txt "$out_dir"/ 2>/dev/null || true
   cp "$ROOT/recomplauncher.json" "$out_dir/recomplauncher.json"
+
+  bundle_eidos_windows "$out_dir"
 
   # Native AOT TLS dialer for outbound wss:// (e.g. Archipelago hosted rooms).
   # Release CI builds this on windows-2022 (Native AOT can't cross-compile
