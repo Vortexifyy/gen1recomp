@@ -1007,6 +1007,7 @@ function BattleState.newTrainer(game, oppClass, partyIndex, opts)
     end
     -- fixed trainer DVs, recomputed stats
     mon.dvs = trainerDvs
+    mon.shiny = require("src.pokemon.Stats").isShiny(trainerDvs)
     mon.stats = require("src.pokemon.Stats").calc(game.data.pokemon[slot.species],
                                                   slot.level, trainerDvs)
     mon.hp = mon.stats.hp
