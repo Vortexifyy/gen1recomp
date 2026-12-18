@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Minimal Info-ZIP unzip replacement for Windows builds. Supports the two
+# read-only forms used by pack_love.sh: listing archive members and printing
+# one member to stdout. Python's standard library handles ZIP parsing.
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec py "$here/unzip_impl.py" "$@"
