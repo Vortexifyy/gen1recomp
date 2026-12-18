@@ -876,7 +876,10 @@ function BattleState.newWild(game, species, level, opts)
   else
     self.player = makeBattler(game.data, playerMon, true, game.save)
   end
-  self.enemy = makeBattler(game.data, Pokemon.new(game.data, species, level), false)
+  local shinyRate = game.save and game.save.options
+    and (tonumber(game.save.options.shinyRate) or 512) or 512
+  self.enemy = makeBattler(game.data,
+    Pokemon.new(game.data, species, level, nil, shinyRate), false)
   markSeen(game, species)
   if opts and opts.hooked then
     self.introText = self:romLine("_HookedMonAttackedText", self.enemy.name)
