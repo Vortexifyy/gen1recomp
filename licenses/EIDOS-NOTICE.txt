@@ -1,6 +1,8 @@
-Eidos v0.2.9
+Eidos v0.2.10 (G1R fork build)
 Copyright (c) 2026 Oukil Ilias
 Project: https://github.com/Project-Holon/eidos
+G1R-compatible fork: https://github.com/Vortexifyy/eidos
+Pinned release: g1r-gen5-512-2026.12.19
 
 Eidos is an unofficial fan project and is not affiliated with or endorsed by
 Nintendo, Game Freak, Creatures Inc., or The Pokémon Company. It contains no

@@ -9,7 +9,7 @@ local Platform = require("src.core.Platform")
 
 local NativeDS = {}
 
-NativeDS.EIDOS_VERSION = "0.2.9"
+NativeDS.EIDOS_VERSION = "0.2.10"
 NativeDS.GAMES = {
   black = { id = "black", name = "Pokémon Black" },
   white = { id = "white", name = "Pokémon White" },
@@ -43,6 +43,8 @@ end
 
 local function isFile(path)
   if type(path) ~= "string" or path == "" then return false end
+  local WinApi = require("src.core.WinApi")
+  if WinApi.available() then return WinApi.fileExists(path) end
   local f = io.open(path, "rb")
   if not f then return false end
   f:close()
@@ -66,6 +68,23 @@ end
 
 function NativeDS.isBundled()
   return bundledPath() ~= nil
+end
+
+function NativeDS.usingBundled()
+  local bundled = bundledPath()
+  local selected = NativeDS.executablePath()
+  local function norm(p) return p:gsub("/", "\\"):lower() end
+  return bundled ~= nil and selected ~= nil and norm(bundled) == norm(selected)
+end
+
+function NativeDS.useBundled()
+  if not bundledPath() then return nil, "The bundled engine is missing." end
+  local fs = love and love.filesystem
+  if not (fs and fs.write) then return nil, "Cannot access G1R settings." end
+  if not savePath() then return true end
+  local ok, result = pcall(fs.write, CONFIG_FILE, "")
+  if not ok or not result then return nil, "Could not clear the Eidos override." end
+  return true
 end
 
 function NativeDS.isConfigured()
@@ -122,6 +141,11 @@ function NativeDS.launch(game, options)
   local WinApi = require("src.core.WinApi")
   if not WinApi.available() then
     return nil, "G1R could not access the Windows process launcher."
+  end
+
+  if NativeDS.usingBundled() then
+    local ok, reason = require("src.core.NativeDSMod").provision(WinApi.dirOf(executable), WinApi)
+    if not ok then return nil, reason end
   end
 
   local args = { "--standalone", "--window", "--game=" .. selected.id }

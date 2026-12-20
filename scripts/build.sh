@@ -302,10 +302,10 @@ build_mac() {
 }
 
 # --------------------------------------------------------------- Eidos (Windows)
-EIDOS_VERSION="0.2.9"
-EIDOS_ARCHIVE="eidos-standalone-${EIDOS_VERSION}-windows.zip"
-EIDOS_URL="https://github.com/Project-Holon/eidos/releases/download/v${EIDOS_VERSION}/${EIDOS_ARCHIVE}"
-EIDOS_SHA256="b442c5d5b53fa89cd1892503b15a9b35ac60ed23ae98b40e99afffe8252ef88c"
+EIDOS_VERSION="0.2.10"
+EIDOS_ARCHIVE="eidos-g1r-gen5-${EIDOS_VERSION}-windows.zip"
+EIDOS_URL="https://github.com/Vortexifyy/eidos/releases/download/g1r-gen5-512-2026.12.19/${EIDOS_ARCHIVE}"
+EIDOS_SHA256="69553eb9cd6a3602ebad60af8e7fe202ff4c5661cae162b3adef306ddf1c9c53"
 
 bundle_eidos_windows() { # $1 = G1R output directory
   local out_dir="$1" archive="$CACHE/$EIDOS_ARCHIVE" actual_sha
@@ -316,7 +316,7 @@ bundle_eidos_windows() { # $1 = G1R output directory
     if [ "$actual_sha" != "$EIDOS_SHA256" ]; then warn "cached Eidos checksum mismatch; re-downloading"; rm -f "$archive"; fi
   fi
   if [ ! -f "$archive" ]; then
-    say "downloading official Eidos v$EIDOS_VERSION standalone Windows package"
+    say "downloading G1R-compatible Eidos v$EIDOS_VERSION standalone Windows package"
     curl -fL --retry 3 --progress-bar "$EIDOS_URL" -o "$archive" || fail "Eidos download failed"
   fi
   if command -v sha256sum >/dev/null 2>&1; then actual_sha="$(sha256sum "$archive" | awk '{print $1}')"
@@ -328,6 +328,11 @@ bundle_eidos_windows() { # $1 = G1R output directory
   rm -rf "$eidos_dir"; mkdir -p "$eidos_dir"
   unzip -q "$archive" -d "$eidos_dir"
   [ -f "$eidos_dir/eidos.exe" ] || fail "Eidos archive layout changed: eidos.exe missing at archive root"
+  local mod_dir="$eidos_dir/mods/gen5-shiny-control" file
+  for file in eidos_mod.txt settings.txt gen5_shiny_control.dll README.md; do
+    [ -f "$mod_dir/$file" ] || fail "Eidos Gen 5 mod missing $file"
+  done
+  grep -Fq '4 4 4 ?shiny.odds!=4' "$mod_dir/settings.txt" || fail "Eidos mod is not locked to 1/512"
   cp "$ROOT/licenses/EIDOS-LICENSE.txt" "$eidos_dir/LICENSE.txt"
   cp "$ROOT/licenses/EIDOS-NOTICE.txt" "$eidos_dir/THIRD-PARTY-NOTICE.txt"
   say "bundled verified Eidos v$EIDOS_VERSION"

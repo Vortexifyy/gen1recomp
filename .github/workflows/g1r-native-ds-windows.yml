@@ -1,0 +1,89 @@
+name: G1R Windows with Black and White
+
+on:
+  push:
+    branches: [feature/native-ds-black-white]
+    paths:
+      - 'src/core/NativeDS*.lua'
+      - 'src/core/WinApi.lua'
+      - 'src/import/NativeDSPanel.lua'
+      - 'scripts/build_windows.ps1'
+      - 'scripts/build.sh'
+      - 'tests/native_ds_bundle_test.lua'
+      - '.github/workflows/g1r-native-ds-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test bundled mod provisioning and game handoff
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.4
+          lua5.4 tests/native_ds_bundle_test.lua
+  windows:
+    needs: test
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Ensure unzip is available to Git Bash
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {
+            choco install unzip --no-progress -y
+          }
+      - name: Build G1R with pinned prebuilt Eidos
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File scripts/build_windows.ps1 -Version 0.1.77
+      - name: Verify single ZIP
+        shell: pwsh
+        run: |
+          Copy-Item dist/win/gen1recomp-0.1.77-windows.zip dist/win/g1r-black-white-windows.zip
+          @'
+          import io, zipfile
+          archive = "dist/win/g1r-black-white-windows.zip"
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None
+              names = set(z.namelist())
+              root = next(n.rsplit("/", 1)[0] + "/" for n in names if n.endswith("/gen1recomp.exe"))
+              for f in ("gen1recomp.exe", "gen1tls.dll", "eidos/eidos.exe", "eidos/SDL3.dll", "eidos/LEGAL.md",
+                        "eidos/LICENSE.txt", "eidos/mods/gen5-shiny-control/settings.txt",
+                        "eidos/mods/gen5-shiny-control/eidos_mod.txt",
+                        "eidos/mods/gen5-shiny-control/gen5_shiny_control.dll", "README-START.txt"):
+                  assert root + f in names, f
+              assert b"4 4 4 ?shiny.odds!=4" in z.read(root + "eidos/mods/gen5-shiny-control/settings.txt")
+              assert not any(n.lower().endswith((".nds", ".gba", ".gb", ".gbc", ".sav")) for n in names)
+              with zipfile.ZipFile(io.BytesIO(z.read(root + "gen1recomp.exe"))) as payload:
+                  assert "src/core/NativeDSMod.lua" in payload.namelist()
+                  assert b"NativeDSMod" in payload.read("src/core/NativeDS.lua")
+              print("Verified: G1R + Eidos + fixed shiny mod in one ROM-free Windows ZIP")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw "Package verification failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: g1r-black-white-windows
+          path: dist/win/g1r-black-white-windows.zip
+          if-no-files-found: error
+      - name: Publish feature-branch prerelease
+        if: github.ref == 'refs/heads/feature/native-ds-black-white'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="g1r-black-white-${GITHUB_SHA:0:8}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/win/g1r-black-white-windows.zip
+          else
+            gh release create "$tag" dist/win/g1r-black-white-windows.zip --target "$GITHUB_SHA" --prerelease \
+              --title "G1R + Black and White (Windows test package)" \
+              --notes "Extract the entire ZIP and run gen1recomp.exe. In DS GAMES choose Black or White and supply your own supported ROM. Eidos 0.2.10 and the fixed 1/512 shiny mod are bundled, with automatic profile provisioning. Feature-branch test build; full Black and White gameplay validation remains pending."
+          fi

@@ -10,6 +10,10 @@ local DECLS = {
   "int MultiByteToWideChar(uint32_t cp, uint32_t flags, const char *s, int n, uint16_t *w, int wn);",
   "int WideCharToMultiByte(uint32_t cp, uint32_t flags, const uint16_t *w, int wn, char *s, int n, const char *def, int *used);",
   "int CloseHandle(void *h);",
+  "uint32_t GetEnvironmentVariableW(const uint16_t *name, uint16_t *buf, uint32_t n);",
+  "uint32_t GetFileAttributesW(const uint16_t *path);",
+  "int CreateDirectoryW(const uint16_t *path, void *security);",
+  "int CopyFileW(const uint16_t *from, const uint16_t *to, int failIfExists);",
   "uint32_t GetModuleFileNameW(void *mod, uint16_t *buf, uint32_t n);",
   -- STARTUPINFOW: 104 bytes on x64, 68 on x86, natural alignment
   [[typedef struct {
@@ -136,6 +140,66 @@ function WinApi.dirOf(path)
   if not dir or dir == "" then return nil end
   if dir:match("^%a:$") then dir = dir .. "\\" end
   return dir
+end
+
+-- Use Unicode Windows paths for user-profile provisioning.
+function WinApi.environment(name)
+  local ffi = lib()
+  if not ffi then return nil end
+  local ok, value = pcall(function()
+    local key = WinApi.wide(name)
+    if not key then return nil end
+    local needed = ffi.C.GetEnvironmentVariableW(key, nil, 0)
+    if needed == 0 then return nil end
+    local buf = ffi.new("uint16_t[?]", needed)
+    local n = ffi.C.GetEnvironmentVariableW(key, buf, needed)
+    if n == 0 or n >= needed then return nil end
+    return WinApi.narrow(buf, n)
+  end)
+  return ok and value or nil
+end
+
+local function attributes(path)
+  local ffi = lib()
+  if not ffi then return nil end
+  local ok, attr = pcall(function()
+    local p = WinApi.wide(path)
+    return p and tonumber(ffi.C.GetFileAttributesW(p)) or nil
+  end)
+  if ok and attr and attr ~= 0xFFFFFFFF then return attr end
+  return nil
+end
+
+function WinApi.fileExists(path)
+  local attr = attributes(path)
+  return attr ~= nil and attr % 32 < 16
+end
+
+function WinApi.ensureDirectory(path)
+  local ffi = lib()
+  if not ffi or type(path) ~= "string" or path == "" then return false end
+  local attr = attributes(path)
+  if attr then return attr % 32 >= 16 end
+  local parent = WinApi.dirOf(path)
+  if not parent or parent == path or not WinApi.ensureDirectory(parent) then return false end
+  local ok, created = pcall(function()
+    local p = WinApi.wide(path)
+    return p ~= nil and ffi.C.CreateDirectoryW(p, nil) ~= 0
+  end)
+  if ok and created then return true end
+  -- Another process may have created the directory in the meantime.
+  attr = attributes(path)
+  return attr ~= nil and attr % 32 >= 16
+end
+
+function WinApi.copyFile(from, to, failIfExists)
+  local ffi = lib()
+  if not ffi then return false end
+  local ok, copied = pcall(function()
+    local a, b = WinApi.wide(from), WinApi.wide(to)
+    return a ~= nil and b ~= nil and ffi.C.CopyFileW(a, b, failIfExists and 1 or 0) ~= 0
+  end)
+  return ok and copied == true
 end
 
 function WinApi.spawn(exe, args, opts)

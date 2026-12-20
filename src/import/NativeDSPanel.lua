@@ -14,7 +14,7 @@ local PAL = Theme.PAL
 local function pickCommands()
   local script = table.concat({
     HostPicker.WIN_OPEN_DIALOG,
-    "$d.Title='Locate Eidos v0.2.9 (eidos.exe)';",
+    "$d.Title='Locate Eidos v" .. NativeDS.EIDOS_VERSION .. " (eidos.exe)';",
     "$d.Filter='Eidos executable (eidos.exe)|eidos.exe|Executable (*.exe)|*.exe';",
     HostPicker.WIN_SHOW,
     "[Console]::OutputEncoding=[Text.Encoding]::UTF8;",
@@ -45,7 +45,8 @@ function Panel.draw(imp, x, y, w, h, m)
 
   local bundled = NativeDS.isBundled()
   local configured = NativeDS.isConfigured()
-  local status = bundled and "Bundled Eidos v" .. NativeDS.EIDOS_VERSION .. " is ready."
+  local usingBundled = NativeDS.usingBundled()
+  local status = usingBundled and "Bundled Eidos v" .. NativeDS.EIDOS_VERSION .. " · 1/512 shiny odds."
     or (configured and "External Eidos executable configured." or "Bundled Eidos engine not found.")
   text(x, rowY, status, configured and PAL.green or PAL.yellow, "body")
   rowY = rowY + math.floor(28 * scale)
@@ -64,6 +65,18 @@ function Panel.draw(imp, x, y, w, h, m)
       end,
     })
   rowY = rowY + btnH + gap
+
+  if bundled and not usingBundled then
+    View.btn(imp, x, rowY, math.min(w, math.floor(300 * scale)), btnH,
+      "native-ds-use-bundled", "Use bundled Eidos (1/512)", {
+        kind = "accent",
+        action = function()
+          local ok, reason = NativeDS.useBundled()
+          imp._nativeDsNotice = ok and "Bundled Eidos selected." or tostring(reason)
+        end,
+      })
+    rowY = rowY + btnH + gap
+  end
 
   if imp._nativeDsPicker then
     local state, output, err = HostPicker.poll(imp._nativeDsPicker)

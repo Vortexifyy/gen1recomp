@@ -66,19 +66,20 @@ $LoveDir = Get-ChildItem $Extract -Directory | Select-Object -First 1
 Copy-Item (Join-Path $LoveDir.FullName "*.dll") $OutDir
 Copy-Item (Join-Path $LoveDir.FullName "license.txt") $OutDir -ErrorAction SilentlyContinue
 Copy-Item $TlsDll $OutDir
-# Bundle the pinned official Eidos standalone build, verifying its SHA-256
+Copy-Item (Join-Path $Root "recomplauncher.json") $OutDir
+# Bundle the pinned G1R-compatible Eidos standalone build, verifying its SHA-256
 # before extracting or distributing the executable.
-$EidosVersion = "0.2.9"
-$EidosArchiveName = "eidos-standalone-$EidosVersion-windows.zip"
+$EidosVersion = "0.2.10"
+$EidosArchiveName = "eidos-g1r-gen5-$EidosVersion-windows.zip"
 $EidosArchive = Join-Path $Cache $EidosArchiveName
-$EidosUrl = "https://github.com/Project-Holon/eidos/releases/download/v$EidosVersion/$EidosArchiveName"
-$EidosSha256 = "b442c5d5b53fa89cd1892503b15a9b35ac60ed23ae98b40e99afffe8252ef88c"
+$EidosUrl = "https://github.com/Vortexifyy/eidos/releases/download/g1r-gen5-512-2026.12.19/$EidosArchiveName"
+$EidosSha256 = "69553eb9cd6a3602ebad60af8e7fe202ff4c5661cae162b3adef306ddf1c9c53"
 if ((Test-Path $EidosArchive) -and ((Get-FileHash -Path $EidosArchive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $EidosSha256)) {
   Write-Warning "Cached Eidos archive checksum mismatch; downloading a clean copy."
   Remove-Item $EidosArchive -Force
 }
 if (-not (Test-Path $EidosArchive)) {
-  Write-Host "==> downloading official Eidos v$EidosVersion standalone Windows package"
+  Write-Host "==> downloading G1R-compatible Eidos v$EidosVersion standalone Windows package"
   Invoke-WebRequest -Uri $EidosUrl -OutFile $EidosArchive -UseBasicParsing
 }
 $ActualEidosSha256 = (Get-FileHash -Path $EidosArchive -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -88,6 +89,13 @@ Remove-Item -Recurse -Force $EidosDir -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $EidosDir | Out-Null
 Expand-Archive -Path $EidosArchive -DestinationPath $EidosDir -Force
 if (-not (Test-Path (Join-Path $EidosDir "eidos.exe"))) { throw "Eidos archive layout changed: eidos.exe missing at archive root" }
+$ModDir = Join-Path $EidosDir "mods\gen5-shiny-control"
+foreach ($file in @("eidos_mod.txt", "settings.txt", "gen5_shiny_control.dll", "README.md")) {
+  if (-not (Test-Path (Join-Path $ModDir $file) -PathType Leaf)) { throw "Eidos Gen 5 mod is missing $file" }
+}
+if (-not (Get-Content (Join-Path $ModDir "settings.txt") -Raw).Contains("4 4 4 ?shiny.odds!=4")) {
+  throw "Eidos Gen 5 mod is not locked to 1/512"
+}
 Copy-Item (Join-Path $Root "licenses\EIDOS-LICENSE.txt") (Join-Path $EidosDir "LICENSE.txt")
 Copy-Item (Join-Path $Root "licenses\EIDOS-NOTICE.txt") (Join-Path $EidosDir "THIRD-PARTY-NOTICE.txt")
 Write-Host "==> bundled verified Eidos v$EidosVersion"
@@ -110,6 +118,17 @@ through LuaJIT FFI, or call love.system.tls* on Android.
 
 Keep gen1tls.dll beside the executable when you redistribute the zip.
 "@ | Set-Content (Join-Path $OutDir "README-TLS.txt") -Encoding UTF8
+
+@"
+G1R + Eidos (Windows 64-bit)
+Extract the entire ZIP to a folder and start gen1recomp.exe.
+Open DS GAMES, then choose Play Black or Play White.
+The bundled Eidos engine installs the fixed 1/512 shiny mod into both profiles automatically.
+Provide your own supported .nds ROM when Eidos asks; no ROMs are included.
+Keep the eidos folder and all DLLs beside gen1recomp.exe.
+Existing Eidos saves and encounter totals remain in AppData.
+If you have an external Eidos override, choose Use bundled Eidos in DS GAMES.
+"@ | Set-Content (Join-Path $OutDir "README-START.txt") -Encoding UTF8
 
 $ZipOut = Join-Path $DistDir "gen1recomp-$Version-windows.zip"
 Remove-Item $ZipOut -ErrorAction SilentlyContinue
