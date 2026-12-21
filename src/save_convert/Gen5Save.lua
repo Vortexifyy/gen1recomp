@@ -2,6 +2,7 @@
 -- Supports the 0x80000 raw save image used by Black/White and Black 2/White 2.
 -- This module never changes its input. It scans only the selected valid copy.
 
+local bit = require("bit")
 local Pokemon = require("src.save_convert.Gen45Pokemon")
 local Gen5Save = {}
 
@@ -23,12 +24,10 @@ end
 local function crc16(bytes, offset, length)
   local top, bot = 0xFF, 0xFF
   for i = offset + 1, offset + length do
-    local x = bit and 0 or 0 -- placeholder removed below
-    local value = bytes:byte(i)
-    x = bit32 and bit32.bxor(value, top) or (value + top) % 256
-    x = bit32 and bit32.bxor(x, math.floor(x / 16)) or (x + math.floor(x / 16)) % 256
-    top = (bot + math.floor(x / 8) + x * 16) % 256
-    bot = (x + x * 32) % 256
+    local x = bit.bxor(bytes:byte(i), top)
+    x = bit.bxor(x, bit.rshift(x, 4))
+    top = bit.band(bit.bxor(bot, bit.rshift(x, 3), bit.lshift(x, 4)), 0xFF)
+    bot = bit.band(bit.bxor(x, bit.lshift(x, 5)), 0xFF)
   end
   return top * 256 + bot
 end
