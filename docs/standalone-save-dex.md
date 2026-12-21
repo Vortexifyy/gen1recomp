@@ -33,6 +33,8 @@ The discovery path is read-only. A write is done to a separate output image firs
 
 `ExternalSave.read(bytes, adapterId, source)` attaches provenance to the returned save and every Pokémon record. The optional `source` table accepts `id` and `path`; each record's `origin` includes the detected adapter/title, generation, save identity/path, and the party or box location.
 
+`src/save_convert/ExternalDex.lua` provides a separate persistent index for those records. `ExternalDex.sync(state, save)` replaces one scanned source at a time, preserving other games' entries; `list`, `count`, `load`, `save`, and `removeSource` support the index lifecycle. These entries remain separate from native Box storage until title-specific conversion and write support is ready.
+
 ## Format notes
 
 DS, 3DS, and Switch are families of different save layouts, not one format each. Implement per title family and share lower-level Pokémon record codecs where layouts truly match. Begin with DS Gen 4 and Gen 5 as separate adapters, then 3DS Gen 6 and Gen 7, then Switch titles. Require decrypted save exports as input; console-specific encryption/key handling is outside the first adapter layer.
