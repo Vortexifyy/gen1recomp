@@ -63,9 +63,9 @@ destination-adapter contract. It preserves source records unchanged; destination
 adapters must explicitly approve and convert a record before a save writer can
 commit it. This is the shared handoff for ORAS and future Switch formats.
 
-The current Box store is tied to the launcher’s Gen 1–3 game save models. External
-records now have a separate generation-neutral Home store, and the Pokédex detail
-panel can copy scanned records into it without changing their source save. The
-current panel shows the Home count; a full Home box browser and outbound transfers
-to ORAS/Switch saves still need implementation. Destination writers must be added
-and round-trip verified before a source Pokémon can be removed.
+The visible Box store now accepts generation-neutral external records. The Boxes
+tab lists imported external save files in its save picker, browses their party and
+box locations, and copies selected records into the selected Home Box. External
+records display their source title and retain the complete serialized record.
+Outbound writes to ORAS/Switch saves are not implemented; source save files remain
+unchanged until destination writers are added and round-trip verified.
