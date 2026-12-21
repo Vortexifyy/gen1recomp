@@ -9,6 +9,7 @@ Adapter IDs: nds_dp, nds_pt, nds_hgss, nds_bw, nds_b2w2.
 """
 from __future__ import annotations
 
+import json
 import pathlib
 import struct
 import sys
@@ -276,29 +277,60 @@ def scan(path: pathlib.Path, adapter: str | None):
         shinies += bool(mon["shiny"])
         print(f"{index:3d}  #{mon['species']:03d}  {shiny:<7}  {location}")
     print(f"Shinies: {shinies}")
+    return {
+        "source_save": str(path.resolve()),
+        "source_game": title,
+        "generation": generation,
+        "pokemon": [
+            {
+                "species": mon["species"],
+                "is_shiny": mon["shiny"],
+                "location": location,
+            }
+            for mon, location in records
+        ],
+    }
 
 
 def main():
     if len(sys.argv) < 2:
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    path = pathlib.Path(sys.argv[1])
-    adapter = sys.argv[2] if len(sys.argv) > 2 else None
+    args = sys.argv[1:]
+    json_path = None
+    if "--json" in args:
+        index = args.index("--json")
+        if index + 1 >= len(args):
+            raise ValueError("--json requires an output file path.")
+        json_path = pathlib.Path(args[index + 1])
+        del args[index:index + 2]
+    if not args:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    path = pathlib.Path(args[0])
+    adapter = args[1] if len(args) > 1 else None
     paths = sorted(path.glob("*")) if path.is_dir() else [path]
     paths = [p for p in paths if p.is_file() and (
         not path.is_dir() or p.suffix.lower() in {".sav", ".dsv"})]
     if not paths:
         raise ValueError("No .sav or .dsv files found in that folder.")
     failed = False
+    saves = []
     for file_path in paths:
         try:
             if path.is_dir() and adapter is None and file_path.stat().st_size != SAVE_SIZE:
                 print(f"Skipping: {file_path} (not a 512 KB Nintendo DS save)")
                 continue
-            scan(file_path, adapter)
+            saves.append(scan(file_path, adapter))
         except Exception as error:
             failed = True
             print(f"{file_path}: {error}", file=sys.stderr)
+    if json_path is not None:
+        json_path.write_text(
+            json.dumps({"saves": saves}, indent=2) + "\\n",
+            encoding="utf-8",
+        )
+        print(f"JSON inventory: {json_path.resolve()}")
     return 1 if failed else 0
 
 
