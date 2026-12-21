@@ -35,6 +35,7 @@ The discovery path is read-only. A write is done to a separate output image firs
 
 The launcher-wide National Pokédex merges indexed external records into caught/shiny status and shows source game plus box/party location in the species details (`src/import/PokedexCollection.lua`, `src/import/PokedexPanel.lua`).
 The launcher panel imports the Python scanner's JSON output by path using its **Import save scan JSON** control. The current scanner export contains species/shiny/location metadata, not a writable Pokémon record; these imported entries support tracking and provenance only.
+After a successful import, the launcher remembers the inventory JSON path for the next visit. The button reloads that latest inventory; it does not launch Python or rescan raw save files.
 
 `src/save_convert/ExternalDex.lua` provides a separate persistent index for those records. `ExternalDex.sync(state, save)` replaces one scanned source at a time, preserving other games' entries; `list`, `count`, `pokedex`, `locations`, `load`, `save`, and `removeSource` support the index lifecycle. `pokedex` groups caught species while retaining every source-save location, including shiny status. These entries remain separate from native Box storage until title-specific conversion and write support is ready.
 
