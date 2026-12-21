@@ -19,6 +19,32 @@ local function readPC(s)
   s.pcRows, s.pcBody, s.pcSave = {}, nil, nil
   local source = s.sources[s.sourceIndex]
   if not source or not s.service then return end
+  if source.external then
+    local ExternalDex = require("src.save_convert.ExternalDex")
+    local index, why = ExternalDex.load(s.service.fs)
+    local indexed = index and index.sources[source.externalId]
+    if not indexed then s.notice, s.noticeKind = why or "That scanned save is no longer indexed.", "error"; return end
+    for _, record in ipairs(ExternalDex.list(index)) do
+      if record.origin and record.origin.savePath == source.path then
+        local location, mon = record.location, record.mon
+        local species = tonumber(mon.species) or 0
+        local name = ("Species #%03d"):format(species)
+        local row = {
+          where = location.kind, box = location.box or 0,
+          index = location.slot, key = record.id, source = source.title,
+          externalRecord = record,
+          entry = {
+            external = true, version = "external", generation = source.generation,
+            mon = mon, sourceTitle = source.title, origin = record.origin,
+            display = { name = name, species = name, national = species, level = 0,
+              types = "", moves = "", item = "", shiny = mon.isShiny == true, egg = false },
+          },
+        }
+        s.pcRows[#s.pcRows + 1] = row
+      end
+    end
+    return
+  end
   local save, why, body = s.service:read(source)
   if not save then s.notice, s.noticeKind = why, "error"; return end
   s.pcSave, s.pcBody = save, body
@@ -47,14 +73,25 @@ function BoxPanel.refresh(imp)
     organizers = previous.organizers, stageDraft = previous.stageDraft, stageDrafts = previous.stageDrafts,
     stageUndo = previous.stageUndo, stageIndex = previous.stageIndex, stagePiece = previous.stagePiece,
     stageSection = previous.stageSection }
+  local dex = service and require("src.save_convert.ExternalDex").load(service.fs)
+  for id, scanned in pairs(dex and dex.sources or {}) do
+    s.sources[#s.sources + 1] = {
+      external = true, externalId = id, path = scanned.path or id,
+      title = scanned.title, generation = scanned.generation,
+      label = scanned.title .. " · scanned save",
+    }
+  end
   local was = previous.sources and previous.sources[previous.sourceIndex]
   if was then
     for i, source in ipairs(s.sources) do
-      if source.path == was.path and source.slotId == was.slotId then s.sourceIndex = i; break end
+      if source.external == was.external and source.path == was.path
+          and source.slotId == was.slotId then s.sourceIndex = i; break end
     end
   end
   local current = s.sources[s.sourceIndex]
-  local total = current and GameVersion.generation(current.version) == 1 and 12 or 14
+  local total = current and current.external
+    and (current.generation == 4 and 18 or current.generation == 5 and 24 or 31)
+    or current and GameVersion.generation(current.version) == 1 and 12 or 14
   if type(s.pcBox) ~= "number" or s.pcBox < 0 or s.pcBox > total then s.pcBox = 1 end
   imp._boxState = s
   readPC(s)
