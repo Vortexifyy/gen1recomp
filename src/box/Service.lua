@@ -26,7 +26,9 @@ function Service.open(fs)
     if Transaction.commit(fs, { { path = Store.PATH, before = body, after = after } }) then body = after end
   end
   for _, box in ipairs(state.boxes) do
-    for _, entry in pairs(box.mons) do entry.display = Catalog.describe(entry.version, entry.mon) end
+    for _, entry in pairs(box.mons) do
+      if not entry.external then entry.display = Catalog.describe(entry.version, entry.mon) end
+    end
   end
   return setmetatable({ fs = fs, state = state, body = body, recoveryNotice = notice }, Service)
 end
@@ -172,6 +174,43 @@ function Service:deposit(source, refs, box, expectedBody, repair)
   return self:commit(nextState, source, body, nextSave)
 end
 
+function Service:depositExternal(record, box)
+  local TransferRecord = require("src.save_convert.TransferRecord")
+  local safe, why = TransferRecord.validate(record)
+  if not safe then return nil, why end
+  if type(box) ~= "number" or box ~= math.floor(box) or box < 1 or box > Store.BOXES then
+    return nil, "Choose a valid Home Box."
+  end
+  local origin, location = safe.origin, safe.origin.location
+  local externalKey = table.concat({
+    tostring(origin.savePath or ""), tostring(location.kind or ""),
+    tostring(location.box or 0), tostring(location.slot or 0),
+    safe.recordFormat, safe.recordData,
+  }, "|")
+  local nextState = Store.copy(self.state)
+  for _, storedBox in ipairs(nextState.boxes) do
+    for _, entry in pairs(storedBox.mons) do
+      if entry.external and entry.externalKey == externalKey then return true end
+    end
+  end
+  local slot = Store.free(nextState, box)
+  if not slot then return nil, "That Box does not have room." end
+  local species = safe.species
+  local name = ("Species #%03d"):format(species)
+  local display = {
+    name = name, species = name, national = species, level = 0,
+    types = "", moves = "", item = "", shiny = safe.isShiny, egg = false,
+  }
+  nextState.boxes[box].mons[slot] = {
+    id = nextState.nextId, version = "external", generation = origin.generation,
+    external = true, externalKey = externalKey, mon = safe, display = display,
+    sourceTitle = origin.title,
+  }
+  nextState.nextId = nextState.nextId + 1
+  nextState.revision = nextState.revision + 1
+  return self:commit(nextState, nil, nil, nil)
+end
+
 function Service:withdraw(source, refs, pcBox, repair)
   if type(refs) ~= "table" or #refs == 0 then return nil, "Select Pokémon to withdraw." end
   local save, why, body = self:read(source)
@@ -180,6 +219,7 @@ function Service:withdraw(source, refs, pcBox, repair)
   for _, ref in ipairs(refs) do
     local entry = Store.at(nextState, ref.box, ref.slot)
     if not entry or ids[entry.id] then return nil, "A selected Box Pokémon is missing." end
+    if entry.external then return nil, "External Pokémon are stored in Home, but writing them back to a game save is not implemented yet." end
     if entry.generation ~= GameVersion.generation(source.version) then
       local converted, convertWhy = require("src.box.Migration").convert(entry, source.version)
       if not converted then return nil, tostring(entry.display and entry.display.name or "This Pokémon") .. ": " .. tostring(convertWhy) end
