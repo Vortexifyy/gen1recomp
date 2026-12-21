@@ -388,8 +388,11 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
         or ("Box " .. tostring(loc.box or "?") .. ", slot " .. tostring(loc.slot or "?"))
       labels[#labels + 1] = tostring(origin.title or "External save") .. " · " .. where
     end
+    for _, entry in ipairs(Collection.homeLocations(s.selected)) do
+      labels[#labels + 1] = "Home Box " .. entry.box .. ", slot " .. entry.slot
+    end
     local homeButtonY = buttonY - m.btnH - 5 * m.s
-    Kit.textWrapped("micro", "Save origin: " .. table.concat(labels, "; "),
+    Kit.textWrapped("micro", "Locations: " .. table.concat(labels, "; "),
       detailX + 8 * m.s, homeButtonY - 32 * m.s, detailW - 16 * m.s, PAL.muted, 2)
     local label = s.homeNotice or ("Copy %d to Home"):format(#locations)
     LV.btn(imp, detailX + 8 * m.s, homeButtonY, detailW - 16 * m.s, m.btnH,
