@@ -81,6 +81,12 @@ function Collection.importInventory(inventory, inventoryPath)
   return true, ExternalDex.count(nextState), rememberedPath
 end
 
+function Collection.homeCount()
+  local Home = require("src.save_convert.ExternalHome")
+  local state = Home.load(love.filesystem)
+  return state and Home.count(state) or 0
+end
+
 function Collection.copyExternalToHome(species)
   species = tonumber(species)
   if not species or species < 1 or species > 1025 then return false, "Choose a valid Pokédex entry." end
