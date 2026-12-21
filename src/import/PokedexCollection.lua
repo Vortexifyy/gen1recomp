@@ -56,6 +56,20 @@ function Collection.revision()
   return revision
 end
 
+function Collection.importInventory(inventory)
+  local ExternalDex = require("src.save_convert.ExternalDex")
+  local state, why = ExternalDex.load(love.filesystem)
+  if not state then return false, why end
+  local nextState
+  nextState, why = ExternalDex.syncInventory(state, inventory)
+  if not nextState then return false, why end
+  local body
+  body, why = ExternalDex.save(love.filesystem, nextState)
+  if not body then return false, why end
+  revision = revision + 1
+  return true, ExternalDex.count(nextState)
+end
+
 function Collection.markCaught(id, shiny)
   id = tonumber(id)
   if not id or id < 1 or id > 1025 then return false end
