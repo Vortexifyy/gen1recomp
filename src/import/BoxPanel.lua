@@ -14,6 +14,7 @@ local UI = require("src.import.BoxUI")
 local PAL = Theme.PAL
 local BoxPanel = {}
 local pumpExternalSprites
+local refreshSwordIndex
 local function LV() return require("src.import.LauncherView") end
 
 local function externalSpeciesName(species, s)
@@ -39,6 +40,10 @@ local function readPC(s)
   local source = s.sources[s.sourceIndex]
   if not source or not s.service then return end
   if source.external then
+    if source.adapter == "switch_swsh" and refreshSwordIndex then
+      local refreshed, refreshWhy = refreshSwordIndex(s, source)
+      if not refreshed then s.notice, s.noticeKind = "Sword save index refresh failed: " .. tostring(refreshWhy), "error" end
+    end
     local ExternalDex = require("src.save_convert.ExternalDex")
     local index, why = ExternalDex.load(s.service.fs)
     local indexed = index and index.sources[source.externalId]
@@ -92,7 +97,7 @@ local function removeSwordIndexRecords(s, source, refs)
   return ExternalDex.save(s.service.fs, index)
 end
 
-local function refreshSwordIndex(s, source)
+refreshSwordIndex = function(s, source)
   local SaveData = require("src.core.SaveData")
   local Gen8Save = require("src.save_convert.Gen8Save")
   local ExternalDex = require("src.save_convert.ExternalDex")
