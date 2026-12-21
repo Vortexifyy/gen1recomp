@@ -156,6 +156,7 @@ function Gen6Save.read(bytes)
       local offset = BOX_BASE + box * BOX_STRIDE + slot * 232
       local mon = decryptRecord(bytes:sub(offset + 1, offset + 232))
       if mon then
+        mon.recordData, mon.recordFormat = toHex(mon.encrypted), "pk6"
         mon.location = { kind = "box", box = box + 1, slot = slot + 1,
           label = ("Box %d, slot %d"):format(box + 1, slot + 1) }
         records[#records + 1] = mon
@@ -167,6 +168,7 @@ function Gen6Save.read(bytes)
     local offset = PARTY_BASE + slot * PARTY_STRIDE
     local mon = decryptRecord(bytes:sub(offset + 1, offset + 232))
     if mon then
+      mon.recordData, mon.recordFormat = toHex(mon.encrypted), "pk6"
       mon.location = { kind = "party", slot = slot + 1,
         label = ("Party slot %d"):format(slot + 1) }
       records[#records + 1] = mon
