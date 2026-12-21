@@ -69,3 +69,6 @@ box locations, and copies selected records into the selected Home Box. External
 records display their source title and retain the complete serialized record.
 Outbound writes to ORAS/Switch saves are not implemented; source save files remain
 unchanged until destination writers are added and round-trip verified.
+
+
+Sword/Shield read-only scanning is included in `scan_external.py` for the raw Switch `main` save format. It validates the save hash and block table, reads PK8 box and party records, and exports serialized records as `pk8` entries for the same Boxes import workflow. Folder scans also recognize an extensionless file named `main`. Sword/Shield save writing is not implemented.
