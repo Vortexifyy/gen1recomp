@@ -63,12 +63,20 @@ function Store.validate(state)
       if not found or box.theme ~= "Showcase" then return nil, "A Box music track is invalid." end
     end
     for slot, entry in pairs(box.mons) do
+      local external = type(entry) == "table" and entry.external == true
+      local validGame = type(entry) == "table" and GameVersion.VERSIONS[entry.version]
+        and entry.generation == GameVersion.generation(entry.version)
+      local validExternal = external and entry.version == "external"
+        and integer(entry.generation, 4, 9)
+        and require("src.save_convert.TransferRecord").validate(entry.mon) ~= nil
       if not integer(slot, 1, Store.SLOTS) or type(entry) ~= "table"
           or not integer(entry.id, 1, state.nextId - 1) or ids[entry.id]
-          or not GameVersion.VERSIONS[entry.version] or type(entry.mon) ~= "table"
-          or entry.generation ~= GameVersion.generation(entry.version)
-          or type(entry.display) ~= "table" or not archivesValid(entry) then
+          or not (validGame or validExternal) or type(entry.display) ~= "table"
+          or not archivesValid(entry) then
         return nil, "A stored Pokémon record is invalid."
+      end
+      if external and (type(entry.externalKey) ~= "string" or #entry.externalKey > 1024) then
+        return nil, "An external Pokémon is missing its source key."
       end
       ids[entry.id] = true
       if entry.markings ~= nil and not integer(entry.markings, 0, 15)
