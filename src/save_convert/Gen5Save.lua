@@ -117,6 +117,10 @@ local function choose(bytes, expected)
   return best, nil, bestScore
 end
 
+local function toHex(value)
+  return (value:gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
+end
+
 local function decodeSlot(bytes, offset, location, records, warnings)
   local packed = bytes:sub(offset + 1, offset + Pokemon.SIZE)
   if #packed ~= Pokemon.SIZE or packed:find("[^%z]") == nil then return end
@@ -128,6 +132,7 @@ local function decodeSlot(bytes, offset, location, records, warnings)
     return
   end
   mon.generation = 5
+  mon.recordData, mon.recordFormat = toHex(packed), "pk136"
   mon.location = location
   records[#records + 1] = mon
 end
