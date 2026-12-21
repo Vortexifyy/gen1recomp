@@ -33,7 +33,7 @@ The discovery path is read-only. A write is done to a separate output image firs
 
 `ExternalSave.read(bytes, adapterId, source)` attaches provenance to the returned save and every Pokémon record. The optional `source` table accepts `id` and `path`; each record's `origin` includes the detected adapter/title, generation, save identity/path, and the party or box location.
 
-`src/save_convert/ExternalDex.lua` provides a separate persistent index for those records. `ExternalDex.sync(state, save)` replaces one scanned source at a time, preserving other games' entries; `list`, `count`, `load`, `save`, and `removeSource` support the index lifecycle. These entries remain separate from native Box storage until title-specific conversion and write support is ready.
+`src/save_convert/ExternalDex.lua` provides a separate persistent index for those records. `ExternalDex.sync(state, save)` replaces one scanned source at a time, preserving other games' entries; `list`, `count`, `pokedex`, `locations`, `load`, `save`, and `removeSource` support the index lifecycle. `pokedex` groups caught species while retaining every source-save location, including shiny status. These entries remain separate from native Box storage until title-specific conversion and write support is ready.
 
 ## Format notes
 
