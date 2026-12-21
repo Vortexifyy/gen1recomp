@@ -13,6 +13,7 @@ local UI = require("src.import.BoxUI")
 
 local PAL = Theme.PAL
 local BoxPanel = {}
+local pumpExternalSprites
 local function LV() return require("src.import.LauncherView") end
 
 local function externalSpeciesName(species, s)
@@ -54,7 +55,7 @@ local function readPC(s)
           entry = {
             external = true, version = "external", generation = source.generation,
             mon = mon, sourceTitle = source.title, origin = record.origin,
-            display = { name = name, species = name, national = species, level = 0,
+            display = { name = mon.nickname and mon.nickname ~= "" and mon.nickname or name, species = name, national = species, level = tonumber(mon.level) or 0,
               types = "", moves = "", item = "", shiny = mon.isShiny == true, egg = false },
           },
         }
@@ -156,6 +157,7 @@ function BoxPanel.update(imp, dt)
   if s.migrationFetch then require("src.import.BoxTools").update(s) end
   if s.animationEntry ~= s.inspect or s.animation and s.animation.released then animateInspection(s) end
   Animation.update(s.animation, dt)
+  if pumpExternalSprites then pumpExternalSprites(s) end
   local Showcase = require("src.box.Showcase")
   if not s.toolsPage or s.toolsPage == "Pokémon" then
     local warehouse = s.service and s.service.state
@@ -317,17 +319,50 @@ local function externalSprite(entry, s)
   local pokedex = s.imp and s.imp._pokedexState
   local pair = pokedex and pokedex.sprites and pokedex.sprites[dex]
   local image = pair and pair[shiny and "shiny" or "normal"]
-  if not image and not s.externalSpriteMisses then s.externalSpriteMisses = {} end
-  if not image and not (s.externalSpriteMisses and s.externalSpriteMisses[key]) then
-    local path = "pokedex_sprites/" .. tostring(dex) .. (shiny and "_shiny" or "") .. ".png"
-    if love.filesystem.getInfo(path, "file") then
-      local ok, loaded = pcall(love.graphics.newImage, path)
-      if ok then image = loaded end
-    end
-    if not image then s.externalSpriteMisses[key] = true end
+  local path = "pokedex_sprites/" .. tostring(dex) .. (shiny and "_shiny" or "") .. ".png"
+  if not image and love.filesystem.getInfo(path, "file") then
+    local ok, loaded = pcall(love.graphics.newImage, path)
+    if ok then image = loaded end
   end
-  if image then s.externalSprites[key] = image end
-  return image
+  if image then
+    s.externalSprites[key] = image
+    return image
+  end
+  s.externalSpriteJobs = s.externalSpriteJobs or {}
+  s.externalSpriteMisses = s.externalSpriteMisses or {}
+  if not s.externalSpriteJobs[key] and not s.externalSpriteMisses[key] then
+    love.filesystem.createDirectory("pokedex_sprites")
+    local Fetch = require("src.net.Fetch")
+    local url = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/"
+      .. (shiny and "shiny/" or "") .. tostring(dex) .. ".png"
+    s.externalSpriteJobs[key] = {
+      id = dex, shiny = shiny, path = path,
+      job = Fetch.download(url, path, { userAgent = "G1R-Boxes", maxSeconds = 20 }),
+    }
+  end
+  return nil
+end
+
+pumpExternalSprites = function(s)
+  if not s.externalSpriteJobs then return end
+  local Fetch = require("src.net.Fetch")
+  for key, pending in pairs(s.externalSpriteJobs) do
+    local result = Fetch.poll(pending.job)
+    if result.status ~= "pending" then
+      Fetch.release(pending.job)
+      s.externalSpriteJobs[key] = nil
+      if result.status == "ok" then
+        local ok, image = pcall(love.graphics.newImage, pending.path)
+        if ok then
+          s.externalSprites[key] = image
+        else
+          s.externalSpriteMisses[key] = true
+        end
+      else
+        s.externalSpriteMisses[key] = true
+      end
+    end
+  end
 end
 
 local function art(entry, x, y, size, small, s)
