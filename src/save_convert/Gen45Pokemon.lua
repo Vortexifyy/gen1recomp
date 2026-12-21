@@ -5,6 +5,7 @@
 
 local bit = require("bit")
 local Codec = { SIZE = 136 }
+local Experience = require("src.save_convert.Experience")
 
 local ORDER = {
   {0,1,2,3}, {0,1,3,2}, {0,2,1,3}, {0,3,1,2},
@@ -130,10 +131,12 @@ function Codec.decode(input)
   local species = u16(plain, 9)
   if species == 0 then return nil, "This storage slot is empty." end
   local pid, tid, sid = u32(plain, 1), u16(plain, 13), u16(plain, 15)
+  local experience = u32(plain, 17)
   local iv = u32(plain, 57)
   return {
     species = species, heldItem = u16(plain, 11),
-    personality = pid, otId = tid, otSecretId = sid, experience = u32(plain, 17),
+    personality = pid, otId = tid, otSecretId = sid, experience = experience,
+    level = Experience.level(species, experience),
     moves = {u16(plain, 41), u16(plain, 43), u16(plain, 45), u16(plain, 47)},
     ivs = { hp = bit.band(iv, 31), atk = bit.band(bit.rshift(iv, 5), 31),
       def = bit.band(bit.rshift(iv, 10), 31), spe = bit.band(bit.rshift(iv, 15), 31),
