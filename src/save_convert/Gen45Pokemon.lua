@@ -43,11 +43,6 @@ local function put16(bytes, at, value)
   bytes[at + 1] = math.floor(value / 256)
 end
 
-local function put32(bytes, at, value)
-  value = value % 4294967296
-  for i = 0, 3 do bytes[at + i] = math.floor(value / (256 ^ i)) % 256 end
-end
-
 local function toString(bytes)
   local chunks = {}
   for i = 1, #bytes, 4096 do
@@ -62,10 +57,21 @@ local function checksum(s)
   return sum
 end
 
+-- Exact 32-bit LCG arithmetic using 16-bit limbs, avoiding double precision
+-- loss in Lua 5.1 when multiplying two 32-bit values.
+local function nextSeed(seed)
+  local lo, hi = seed % 65536, math.floor(seed / 65536)
+  local product = lo * 0x4E6D
+  local nextLo = product % 65536
+  local nextHi = (hi * 0x4E6D + lo * 0x41C6 + math.floor(product / 65536)) % 65536
+  nextLo = nextLo + 0x6073
+  if nextLo >= 65536 then nextLo, nextHi = nextLo - 65536, (nextHi + 1) % 65536 end
+  return nextHi * 65536 + nextLo
+end
+
 local function crypt(bytes, offset, length, seed)
-  seed = seed % 4294967296
   for at = offset, offset + length - 1, 2 do
-    seed = (seed * 0x41C64E6D + 0x6073) % 4294967296
+    seed = nextSeed(seed)
     local value = bytes[at] + bytes[at + 1] * 256
     value = bit.bxor(value, math.floor(seed / 65536))
     bytes[at], bytes[at + 1] = value % 256, math.floor(value / 256) % 256
@@ -88,20 +94,21 @@ local function shuffle(bytes, index)
   end
 end
 
+local function shuffleIndex(pid)
+  return (math.floor(pid / 8192) % 32) % 24 + 1
+end
+
 local function decrypt(bytes)
-  local pid, seed = u32(toString(bytes), 1), u16(toString(bytes), 7)
-  local orderIndex = math.floor(pid / 8192) % 32
-  orderIndex = (orderIndex % 24) + 1
+  local s = toString(bytes)
+  local pid, seed = u32(s, 1), u16(s, 7)
   crypt(bytes, 9, 128, seed)
-  shuffle(bytes, orderIndex)
+  shuffle(bytes, shuffleIndex(pid))
 end
 
 local function encrypt(bytes)
   local s = toString(bytes)
   local pid, seed = u32(s, 1), u16(s, 7)
-  local orderIndex = (math.floor(pid / 8192) % 32) + 1
-  orderIndex = (orderIndex - 1) % 24 + 1
-  shuffle(bytes, INVERSE[orderIndex])
+  shuffle(bytes, INVERSE[shuffleIndex(pid)])
   crypt(bytes, 9, 128, seed)
 end
 
@@ -125,7 +132,7 @@ function Codec.decode(input)
   local pid, tid, sid = u32(plain, 1), u16(plain, 13), u16(plain, 15)
   local iv = u32(plain, 57)
   return {
-    generation = nil, species = species, heldItem = u16(plain, 11),
+    species = species, heldItem = u16(plain, 11),
     personality = pid, otId = tid, otSecretId = sid, experience = u32(plain, 17),
     moves = {u16(plain, 41), u16(plain, 43), u16(plain, 45), u16(plain, 47)},
     ivs = { hp = bit.band(iv, 31), atk = bit.band(bit.rshift(iv, 5), 31),
