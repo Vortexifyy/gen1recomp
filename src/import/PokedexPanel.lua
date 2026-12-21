@@ -216,7 +216,7 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
   local count, shinyCount = progress(s, false), progress(s, true)
   local total = #s.species > 0 and #s.species or 1025
   Kit.textBold("button", "NATIONAL POKÉDEX", x, y, PAL.heading)
-  Kit.textRight("small", ("%d caught  |  %d shiny  |  %d Home"):format(count, shinyCount, Collection.homeCount()), x + w, y + 2 * m.s, PAL.muted)
+  Kit.textRight("small", ("%d caught  |  %d shiny"):format(count, shinyCount), x + w, y + 2 * m.s, PAL.muted)
   y = y + Kit.textHeight("button") + gap
 
   local importH = math.max(Kit.tapMin(), 28 * m.s)
@@ -367,7 +367,6 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
   local buttonY = y + bodyH - m.btnH - 8 * m.s
   local buttonGap = 6 * m.s
   local buttonW = (detailW - 20 * m.s - buttonGap) / 2
-  local locations = s.collection[s.selected] and s.collection[s.selected].locations or {}
   LV.btn(imp, detailX + 8 * m.s, buttonY, buttonW, m.btnH,
     "pokedex-caught", caught and "Unmark caught" or "Mark caught", {
       face = "primary", font = "small", active = caught,
@@ -378,6 +377,7 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
       face = "primary", font = "small", active = shinyCaught,
       action = function() updateCaught(s, true) end,
     })
+  local locations = s.collection[s.selected] and s.collection[s.selected].locations or {}
   if #locations > 0 then
     local labels = {}
     for _, record in ipairs(locations) do
@@ -388,28 +388,11 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
         or ("Box " .. tostring(loc.box or "?") .. ", slot " .. tostring(loc.slot or "?"))
       labels[#labels + 1] = tostring(origin.title or "External save") .. " · " .. where
     end
-    for _, entry in ipairs(Collection.homeLocations(s.selected)) do
-      labels[#labels + 1] = "Home Box " .. entry.box .. ", slot " .. entry.slot
-    end
-    local homeButtonY = buttonY - m.btnH - 5 * m.s
-    Kit.textWrapped("micro", "Locations: " .. table.concat(labels, "; "),
-      detailX + 8 * m.s, homeButtonY - 32 * m.s, detailW - 16 * m.s, PAL.muted, 2)
-    local label = s.homeNotice or ("Copy %d to Home"):format(#locations)
-    LV.btn(imp, detailX + 8 * m.s, homeButtonY, detailW - 16 * m.s, m.btnH,
-      "pokedex-copy-home", label, {
-        face = "primary", font = "small",
-        action = function()
-          local ok, added, already, skipped, total = Collection.copyExternalToHome(s.selected)
-          if ok then
-            s.homeNotice = ("Home: %d added, %d already there, %d total"):format(added, already, total)
-            s.collection = Collection.load()
-            s.collectionRevision = Collection.revision()
-          else
-            s.homeNotice = tostring(added)
-          end
-        end,
-      })
+    Kit.textWrapped("micro", "Save origin: " .. table.concat(labels, "; "),
+      detailX + 8 * m.s, buttonY - 40 * m.s, detailW - 16 * m.s, PAL.muted, 2)
   end
+  Kit.textCenter("micro", "Collection status", detailX,
+    buttonY - 16 * m.s, detailW, PAL.muted)
   Kit.text("micro", (#rows .. (s.query ~= "" and " search results" or " Pokémon in National Dex")),
     listX + 4 * m.s, y + bodyH + 4 * m.s, PAL.muted)
   return y - top + bodyH + 24 * m.s
