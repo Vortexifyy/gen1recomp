@@ -48,3 +48,23 @@ DS, 3DS, and Switch are families of different save layouts, not one format each.
 - Existing Gen 1–3 import/export contract: [save-conversion.md](save-conversion.md)
 - Existing app storage and migration: [src/box/Store.lua](../src/box/Store.lua), [src/box/Migration.lua](../src/box/Migration.lua)
 - PKHeX's public save implementations are useful format references, especially [SAV4](https://github.com/kwsch/PKHeX/blob/master/PKHeX.Core/Saves/SAV4.cs) and its per-title subclasses. PKHeX expects save files that are not encrypted with console-specific keys ([README](https://github.com/kwsch/PKHeX#supported-file-types)).
+
+
+## Lossless transfer groundwork
+
+The scanner inventory now includes each serialized Pokémon record (record_format and
+hex-encoded record_data) in addition to species, shiny state, and location. The
+launcher external index retains those fields and the original save provenance.
+Older inventory JSON files remain readable, but entries without serialized data
+must be rescanned before they can be transferred.
+
+src/save_convert/TransferRecord.lua validates an indexed record and exposes a
+destination-adapter contract. It preserves source records unchanged; destination
+adapters must explicitly approve and convert a record before a save writer can
+commit it. This is the shared handoff for ORAS and future Switch formats.
+
+The current Box store is tied to the launcher’s Gen 1–3 game save models, so this
+work does not yet place Gen 6 Pokémon into Box slots or modify an ORAS/Switch
+save. The next integration step is a generation-neutral Home storage model and
+UI, followed by destination writers and verified round-trip tests. Until then,
+source saves remain unchanged.
