@@ -89,7 +89,7 @@ def decode_pk(data: bytes):
         return None
     pid, tid, sid = u32(plain, 0), u16(plain, 12), u16(plain, 14)
     shiny = (tid ^ sid ^ (pid & 0xFFFF) ^ (pid >> 16)) < 8
-    return {"species": species, "shiny": shiny}
+    return {"species": species, "shiny": shiny, "record": data.hex(), "record_format": "pk4_5"}
 
 
 GEN4_LAYOUTS = {
@@ -281,7 +281,7 @@ def decode_gen6_pk(data: bytes):
         return None
     pid, tid, sid = u32(plain, 24), u16(plain, 12), u16(plain, 14)
     shiny = (tid ^ sid ^ (pid & 0xFFFF) ^ (pid >> 16)) < 16
-    return {"species": species, "shiny": shiny}
+    return {"species": species, "shiny": shiny, "record": data.hex(), "record_format": "pk6"}
 
 
 def valid_3ds_block(data: bytes, block_id: int, offset: int, length: int) -> bool:
@@ -359,6 +359,8 @@ def scan(path: pathlib.Path, adapter: str | None):
                 "species": mon["species"],
                 "is_shiny": mon["shiny"],
                 "location": location,
+                "record_format": mon["record_format"],
+                "record_data": mon["record"],
             }
             for mon, location in records
         ],
