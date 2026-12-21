@@ -34,6 +34,7 @@ The discovery path is read-only. A write is done to a separate output image firs
 `ExternalSave.read(bytes, adapterId, source)` attaches provenance to the returned save and every Pokémon record. The optional `source` table accepts `id` and `path`; each record's `origin` includes the detected adapter/title, generation, save identity/path, and the party or box location.
 
 The launcher-wide National Pokédex merges indexed external records into caught/shiny status and shows source game plus box/party location in the species details (`src/import/PokedexCollection.lua`, `src/import/PokedexPanel.lua`).
+The launcher panel imports the Python scanner's JSON output by path using its **Import save scan JSON** control. The current scanner export contains species/shiny/location metadata, not a writable Pokémon record; these imported entries support tracking and provenance only.
 
 `src/save_convert/ExternalDex.lua` provides a separate persistent index for those records. `ExternalDex.sync(state, save)` replaces one scanned source at a time, preserving other games' entries; `list`, `count`, `pokedex`, `locations`, `load`, `save`, and `removeSource` support the index lifecycle. `pokedex` groups caught species while retaining every source-save location, including shiny status. These entries remain separate from native Box storage until title-specific conversion and write support is ready.
 
