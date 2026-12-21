@@ -7,7 +7,7 @@ Usage:
   py tools/save_convert/scan_external.py <save-file-or-folder> --json <inventory.json>
 
 The JSON inventory retains each Pokémon's source game and box/party location.
-Adapter IDs: nds_dp, nds_pt, nds_hgss, nds_bw, nds_b2w2.
+Adapter IDs: nds_dp, nds_pt, nds_hgss, nds_bw, nds_b2w2, 3ds_oras.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import struct
 import sys
 
 SAVE_SIZE = 0x80000
+ORAS_SAVE_SIZE = 0x76000
 PK_SIZE = 136
 ORDERS = [
     (0, 1, 2, 3), (0, 1, 3, 2), (0, 2, 1, 3), (0, 3, 1, 2),
@@ -253,6 +254,72 @@ def read_gen5(data: bytes, expected: str | None):
     return layout["title"], 5, records
 
 
+
+def decode_gen6_pk(data: bytes):
+    if len(data) != 232 or not any(data):
+        return None
+    plain = bytearray(data)
+    pid = u32(plain, 0)
+    seed = pid
+    for offset in range(8, 232, 2):
+        seed = (seed * 0x41C64E6D + 0x6073) & 0xFFFFFFFF
+        struct.pack_into("<H", plain, offset, u16(plain, offset) ^ (seed >> 16))
+    order = ORDERS[((pid >> 13) & 31) % 24]
+    current = [0, 1, 2, 3]
+    for slot in range(3):
+        desired = order[slot]
+        found = current.index(desired, slot)
+        if found != slot:
+            a, b = 8 + slot * 56, 8 + found * 56
+            left, right = plain[a:a + 56], plain[b:b + 56]
+            plain[a:a + 56], plain[b:b + 56] = right, left
+            current[slot], current[found] = current[found], current[slot]
+    if u16(plain, 6) != (sum(u16(plain, i) for i in range(8, 232, 2)) & 0xFFFF):
+        return None
+    species = u16(plain, 8)
+    if species < 1 or species > 721:
+        return None
+    pid, tid, sid = u32(plain, 24), u16(plain, 12), u16(plain, 14)
+    shiny = (tid ^ sid ^ (pid & 0xFFFF) ^ (pid >> 16)) < 16
+    return {"species": species, "shiny": shiny}
+
+
+def valid_3ds_block(data: bytes, block_id: int, offset: int, length: int) -> bool:
+    info_base = len(data) - 0x200
+    info = info_base + 0x14 + block_id * 8
+    if info + 8 > len(data) or offset + length > len(data):
+        return False
+    return (u32(data, info) == length and u16(data, info + 4) == block_id
+            and crc16(data[offset:offset + length]) == u16(data, info + 6))
+
+
+def read_gen6_oras(data: bytes):
+    if len(data) != ORAS_SAVE_SIZE:
+        raise ValueError("Omega Ruby / Alpha Sapphire scan expects a 0x76000 decrypted save.")
+    if data[-0x200 + 0x10:-0x200 + 0x14] != b"FEEB":
+        raise ValueError("No Gen 6 BEEF block table found; this may be encrypted or unsupported.")
+    if not valid_3ds_block(data, 18, 0x14200, 0x61C):
+        raise ValueError("The ORAS party block checksum is invalid.")
+    if not valid_3ds_block(data, 56, 0x33000, 0x34AD0):
+        raise ValueError("The ORAS storage block checksum is invalid.")
+    records = []
+    box_base, box_stride, box_count, box_slots = 0x33000, 30 * 232, 31, 30
+    for box in range(box_count):
+        for slot in range(box_slots):
+            start = box_base + box * box_stride + slot * 232
+            mon = decode_gen6_pk(data[start:start + 232])
+            if mon:
+                records.append((mon, f"Box {box + 1}, slot {slot + 1}"))
+    party_base, party_stride, party_size = 0x14200, 260, 6
+    party_count = min(data[party_base + party_size * party_stride], party_size)
+    for slot in range(party_count):
+        start = party_base + slot * party_stride
+        mon = decode_gen6_pk(data[start:start + 232])
+        if mon:
+            records.append((mon, f"Party slot {slot + 1}"))
+    return "Omega Ruby / Alpha Sapphire", 6, records
+
+
 def scan(path: pathlib.Path, adapter: str | None):
     data = path.read_bytes()
     if adapter:
@@ -262,8 +329,12 @@ def scan(path: pathlib.Path, adapter: str | None):
             title, generation, records = read_gen5(data, "bw")
         elif adapter == "nds_b2w2":
             title, generation, records = read_gen5(data, "b2w2")
+        elif adapter == "3ds_oras":
+            title, generation, records = read_gen6_oras(data)
         else:
             raise ValueError("Unknown adapter ID: " + adapter)
+    elif len(data) == ORAS_SAVE_SIZE:
+        title, generation, records = read_gen6_oras(data)
     else:
         try:
             title, generation, records = read_gen4(data, None)
@@ -320,8 +391,8 @@ def main():
     saves = []
     for file_path in paths:
         try:
-            if path.is_dir() and adapter is None and file_path.stat().st_size != SAVE_SIZE:
-                print(f"Skipping: {file_path} (not a 512 KB Nintendo DS save)")
+            if path.is_dir() and adapter is None and file_path.stat().st_size not in {SAVE_SIZE, ORAS_SAVE_SIZE}:
+                print(f"Skipping: {file_path} (not a supported raw DS or ORAS save)")
                 continue
             saves.append(scan(file_path, adapter))
         except Exception as error:
