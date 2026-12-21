@@ -15,6 +15,21 @@ local PAL = Theme.PAL
 local BoxPanel = {}
 local function LV() return require("src.import.LauncherView") end
 
+local function externalSpeciesName(species)
+  local fallback = ("Species #%03d"):format(tonumber(species) or 0)
+  local ok, data = pcall(Catalog.get, "sapphire")
+  if not ok or type(data) ~= "table" or type(data.names) ~= "table"
+      or type(data.national) ~= "table" or type(data.national.toNational) ~= "table" then
+    return fallback
+  end
+  for internal, national in pairs(data.national.toNational) do
+    if tonumber(national) == tonumber(species) and data.names[tonumber(internal)] then
+      return tostring(data.names[tonumber(internal)])
+    end
+  end
+  return fallback
+end
+
 local function readPC(s)
   s.pcRows, s.pcBody, s.pcSave = {}, nil, nil
   local source = s.sources[s.sourceIndex]
@@ -28,7 +43,7 @@ local function readPC(s)
       if record.origin and record.origin.savePath == source.path then
         local location, mon = record.location, record.mon
         local species = tonumber(mon.species) or 0
-        local name = ("Species #%03d"):format(species)
+        local name = externalSpeciesName(species)
         local row = {
           where = location.kind, box = location.box or 0,
           index = location.slot, key = record.id, source = source.title,
