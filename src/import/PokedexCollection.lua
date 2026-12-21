@@ -56,7 +56,13 @@ function Collection.revision()
   return revision
 end
 
-function Collection.importInventory(inventory)
+function Collection.lastInventoryPath()
+  local path = love.filesystem.read("pokedex_inventory_path.txt")
+  if type(path) ~= "string" then return "" end
+  return path:gsub("[\\r\\n]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+end
+
+function Collection.importInventory(inventory, inventoryPath)
   local ExternalDex = require("src.save_convert.ExternalDex")
   local state, why = ExternalDex.load(love.filesystem)
   if not state then return false, why end
@@ -67,7 +73,12 @@ function Collection.importInventory(inventory)
   body, why = ExternalDex.save(love.filesystem, nextState)
   if not body then return false, why end
   revision = revision + 1
-  return true, ExternalDex.count(nextState)
+  local rememberedPath
+  if type(inventoryPath) == "string" and inventoryPath ~= "" then
+    local ok, whyPath = love.filesystem.write("pokedex_inventory_path.txt", inventoryPath)
+    if not ok then rememberedPath = "The scan imported, but its path could not be remembered: " .. tostring(whyPath) end
+  end
+  return true, ExternalDex.count(nextState), rememberedPath
 end
 
 function Collection.markCaught(id, shiny)
