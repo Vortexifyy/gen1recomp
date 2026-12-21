@@ -154,6 +154,23 @@ local function nextSeed(seed)
   if nextLo >= 65536 then nextLo, nextHi = nextLo - 65536, (nextHi + 1) % 65536 end
   return nextHi * 65536 + nextLo
 end
+local function encodeUTF8(code)
+  if code < 0x80 then return string.char(code) end
+  if code < 0x800 then return string.char(0xC0+math.floor(code/64),0x80+code%64) end
+  return string.char(0xE0+math.floor(code/4096),0x80+math.floor(code/64)%64,0x80+code%64)
+end
+local function decodeNickname(bytes)
+  local out, i = {}, 0x59
+  while i + 1 <= 0x72 do
+    local code = bytes[i] + bytes[i+1]*256
+    if code == 0 then break end
+    if code >= 0xD800 and code <= 0xDFFF then
+      out[#out+1] = "?"
+    else out[#out+1] = encodeUTF8(code) end
+    i = i + 2
+  end
+  return table.concat(out)
+end
 local function decodeRecord(raw)
   if #raw ~= SLOT_SIZE then return nil end
   local ec = u32(raw, 0)
@@ -190,7 +207,7 @@ local function decodeRecord(raw)
   local sid=bytes[15]+bytes[16]*256
   local pid=bytes[0x1D]+bytes[0x1E]*256+bytes[0x1F]*65536+bytes[0x20]*16777216
   local level=bytes[0x149]
-  return {species=species, shiny=(unsigned(bit.bxor(tid,sid,bit.band(pid,0xFFFF),bit.rshift(pid,16)))<16), level=level}
+  return {species=species, shiny=(unsigned(bit.bxor(tid,sid,bit.band(pid,0xFFFF),bit.rshift(pid,16)))<16), level=level, nickname=decodeNickname(bytes)}
 end
 local function fromHex(s)
   if type(s) ~= "string" or #s ~= SLOT_SIZE*2 or s:find("[^0-9a-fA-F]") then return nil end
