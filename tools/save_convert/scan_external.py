@@ -292,6 +292,9 @@ def main():
     failed = False
     for file_path in paths:
         try:
+            if path.is_dir() and adapter is None and file_path.stat().st_size != SAVE_SIZE:
+                print(f"Skipping: {file_path} (not a 512 KB Nintendo DS save)")
+                continue
             scan(file_path, adapter)
         except Exception as error:
             failed = True
