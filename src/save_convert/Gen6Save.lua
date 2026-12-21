@@ -56,6 +56,12 @@ local function toString(bytes)
   return table.concat(chunks)
 end
 
+local function byteTable(value)
+  local out = {}
+  for i = 1, #value do out[i] = value:byte(i) end
+  return out
+end
+
 local function p16(bytes, offset, value)
   bytes[offset + 1] = value % 256
   bytes[offset + 2] = math.floor(value / 256) % 256
@@ -184,8 +190,8 @@ function Gen6Save.write(bytes, changes)
   local valid, why = Gen6Save.read(bytes)
   if not valid then return nil, why end
   if type(changes) ~= "table" then return nil, "ORAS save changes are missing." end
-  local boxData = { bytes:byte(1, #bytes) }
-  local partyData = { bytes:byte(1, #bytes) }
+  local output = byteTable(bytes)
+  local boxData, partyData = output, output
   local partyCountOffset = PARTY_BASE + PARTY_SIZE * PARTY_STRIDE
   local partyCount = math.min(bytes:byte(partyCountOffset + 1) or 0, PARTY_SIZE)
   local removals = {}
@@ -246,9 +252,6 @@ function Gen6Save.write(bytes, changes)
     if not free then return nil, target and "The selected ORAS box is full." or "ORAS storage is full." end
     replace(boxData, free, raw)
   end
-  local output = { bytes:byte(1, #bytes) }
-  for offset = BOX_BASE, BOX_BASE + BOX_COUNT * BOX_SLOTS * 232 - 1 do output[offset + 1] = boxData[offset + 1] end
-  for offset = PARTY_BASE, PARTY_BASE + PARTY_SIZE * PARTY_STRIDE do output[offset + 1] = partyData[offset + 1] end
   local partyInfo = #bytes - 0x200 + 0x14 + 18 * 8
   local boxInfo = #bytes - 0x200 + 0x14 + 56 * 8
   local out = toString(output)
