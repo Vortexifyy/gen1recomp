@@ -313,18 +313,20 @@ local function externalSprite(entry, s)
   local shiny = entry.display and entry.display.shiny == true
   local key = tostring(dex) .. (shiny and ":shiny" or ":normal")
   s.externalSprites = s.externalSprites or {}
-  if s.externalSprites[key] ~= nil then return s.externalSprites[key] or nil end
+  if s.externalSprites[key] then return s.externalSprites[key] end
   local pokedex = s.imp and s.imp._pokedexState
   local pair = pokedex and pokedex.sprites and pokedex.sprites[dex]
   local image = pair and pair[shiny and "shiny" or "normal"]
-  if not image then
+  if not image and not s.externalSpriteMisses then s.externalSpriteMisses = {} end
+  if not image and not (s.externalSpriteMisses and s.externalSpriteMisses[key]) then
     local path = "pokedex_sprites/" .. tostring(dex) .. (shiny and "_shiny" or "") .. ".png"
     if love.filesystem.getInfo(path, "file") then
       local ok, loaded = pcall(love.graphics.newImage, path)
       if ok then image = loaded end
     end
+    if not image then s.externalSpriteMisses[key] = true end
   end
-  s.externalSprites[key] = image or false
+  if image then s.externalSprites[key] = image end
   return image
 end
 
