@@ -1,6 +1,6 @@
 -- Gen5Save -- read-only scanner for decrypted Nintendo DS Gen 5 save images.
 -- Supports the 0x80000 raw save image used by Black/White and Black 2/White 2.
--- This module never changes its input. It scans only the selected valid copy.
+-- This module never changes its input. It scans only checksum-valid blocks.
 
 local bit = require("bit")
 local Pokemon = require("src.save_convert.Gen45Pokemon")
@@ -99,13 +99,9 @@ local function choose(bytes, expected)
   return best, nil, bestScore
 end
 
-local function decodeSlot(bytes, offset, size, records, location, warnings)
+local function decodeSlot(bytes, offset, location, records, warnings)
   local packed = bytes:sub(offset + 1, offset + Pokemon.SIZE)
-  if #packed ~= Pokemon.SIZE then
-    warnings[#warnings + 1] = "A Pokémon slot extends beyond the save image."
-    return
-  end
-  if packed:find("[^%z]") == nil then return end
+  if #packed ~= Pokemon.SIZE or packed:find("[^%z]") == nil then return end
   local mon, why = Pokemon.decode(packed)
   if not mon then
     if why ~= "This storage slot is empty." then
@@ -115,7 +111,6 @@ local function decodeSlot(bytes, offset, size, records, location, warnings)
   end
   mon.generation = 5
   mon.location = location
-  mon.recordSize = size
   records[#records + 1] = mon
 end
 
@@ -124,27 +119,38 @@ function Gen5Save.read(bytes, expected)
   if not selected then return nil, why end
   local base, records, warnings = selected.base, {}, {}
   for box = 0, BOX_COUNT - 1 do
-    local start = base + BOX_BASE + box * BOX_STRIDE
-    for slot = 0, BOX_SLOTS - 1 do
-      decodeSlot(bytes, start + slot * Pokemon.SIZE, Pokemon.SIZE, records,
-        { kind = "box", box = box + 1, slot = slot + 1,
-          label = ("Box %d, slot %d"):format(box + 1, slot + 1) }, warnings)
+    local blockOffset = BOX_BASE + box * BOX_STRIDE
+    local block = selected.layout.blocks[box + 2]
+    local valid = blockValid(bytes, base, block.offset, block.length, block.checksum, block.mirror)
+    if valid then
+      local start = base + blockOffset
+      for slot = 0, BOX_SLOTS - 1 do
+        decodeSlot(bytes, start + slot * Pokemon.SIZE, {
+          kind = "box", box = box + 1, slot = slot + 1,
+          label = ("Box %d, slot %d"):format(box + 1, slot + 1),
+        }, records, warnings)
+      end
+    else
+      warnings[#warnings + 1] = ("Skipped Box %d because its save-block checksum is invalid."):format(box + 1)
     end
   end
-  local partyCount = math.min(bytes:byte(base + PARTY_BASE + 5) or 0, PARTY_COUNT)
-  for slot = 0, partyCount - 1 do
-    local start = base + PARTY_BASE + 8 + slot * PARTY_STRIDE
-    decodeSlot(bytes, start, PARTY_STRIDE, records,
-      { kind = "party", slot = slot + 1, label = ("Party slot %d"):format(slot + 1) }, warnings)
+  local partyBlock = selected.layout.blocks[#selected.layout.blocks]
+  local partyValid = blockValid(bytes, base, partyBlock.offset, partyBlock.length,
+    partyBlock.checksum, partyBlock.mirror)
+  if partyValid then
+    local partyCount = math.min(bytes:byte(base + PARTY_BASE + 5) or 0, PARTY_COUNT)
+    for slot = 0, partyCount - 1 do
+      local start = base + PARTY_BASE + 8 + slot * PARTY_STRIDE
+      decodeSlot(bytes, start, {
+        kind = "party", slot = slot + 1, label = ("Party slot %d"):format(slot + 1),
+      }, records, warnings)
+    end
+  else
+    warnings[#warnings + 1] = "Skipped the party because its save-block checksum is invalid."
   end
   return {
-    generation = 5,
-    title = selected.layout.name,
-    records = records,
-    warnings = warnings,
-    validBlocks = score,
-    saveOffset = base,
-    readOnly = true,
+    generation = 5, title = selected.layout.name, records = records,
+    warnings = warnings, validBlocks = score, saveOffset = base, readOnly = true,
   }
 end
 
