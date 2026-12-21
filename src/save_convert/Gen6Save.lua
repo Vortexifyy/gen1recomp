@@ -3,6 +3,7 @@
 -- party/storage blocks are inspected; the input is never modified.
 local bit = require("bit")
 local Gen6Save = {}
+local Experience = require("src.save_convert.Experience")
 
 local SAVE_SIZE = 0x76000
 local PARTY_BASE, PARTY_SIZE, PARTY_STRIDE = 0x14200, 6, 260
@@ -120,10 +121,13 @@ local function decryptRecord(input)
   local species = u16(plain, 8)
   if species < 1 or species > 721 then return nil end
   local tid, sid = u16(plain, 12), u16(plain, 14)
+  local experience = u32(plain, 16)
   pid = u32(plain, 24)
   return {
     generation = 6,
     species = species,
+    experience = experience,
+    level = Experience.level(species, experience),
     personality = pid,
     otId = tid,
     otSecretId = sid,
@@ -264,6 +268,8 @@ function Gen6Save.write(bytes, changes)
   if not checked then return nil, "The staged ORAS save failed verification: " .. tostring(checkWhy) end
   return out
 end
+
+Gen6Save.decodeRecord = decryptRecord
 
 function Gen6Save.adapter(id, title)
   return {
