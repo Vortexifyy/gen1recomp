@@ -31,6 +31,8 @@ Every title adapter should implement:
 
 The discovery path is read-only. A write is done to a separate output image first; the app can then verify it by re-reading that image before offering replacement/export.
 
+`ExternalSave.read(bytes, adapterId, source)` attaches provenance to the returned save and every Pokémon record. The optional `source` table accepts `id` and `path`; each record's `origin` includes the detected adapter/title, generation, save identity/path, and the party or box location.
+
 ## Format notes
 
 DS, 3DS, and Switch are families of different save layouts, not one format each. Implement per title family and share lower-level Pokémon record codecs where layouts truly match. Begin with DS Gen 4 and Gen 5 as separate adapters, then 3DS Gen 6 and Gen 7, then Switch titles. Require decrypted save exports as input; console-specific encryption/key handling is outside the first adapter layer.
