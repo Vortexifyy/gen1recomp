@@ -261,6 +261,8 @@ function Gen8Save.read(bytes)
   return {generation=8,title="Sword / Shield",records=records,readOnly=false}
 end
 
+Gen8Save.decodeRecord = decodeRecord
+
 function Gen8Save.write(bytes, changes)
   local blocks, why=decrypt(bytes)
   if not blocks then return nil, why end
