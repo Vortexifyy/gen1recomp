@@ -63,7 +63,7 @@ function ExternalSave.identify(bytes)
   return { adapter = best.id, title = best.title, confidence = bestScore }
 end
 
-function ExternalSave.read(bytes, adapterId)
+function ExternalSave.read(bytes, adapterId, source)
   local found, why
   if adapterId then
     found = adapters[adapterId]
@@ -81,6 +81,25 @@ function ExternalSave.read(bytes, adapterId)
   end
   save.adapter = found.id
   save.title = save.title or found.title
+  local sourceId = type(source) == "table" and source.id or nil
+  local sourcePath = type(source) == "table" and source.path or nil
+  save.source = {
+    adapter = found.id,
+    title = save.title,
+    generation = save.generation,
+    saveId = sourceId,
+    savePath = sourcePath,
+  }
+  for _, record in ipairs(save.records) do
+    record.origin = {
+      adapter = found.id,
+      title = save.title,
+      generation = record.generation or save.generation,
+      saveId = sourceId,
+      savePath = sourcePath,
+      location = record.location,
+    }
+  end
   return save
 end
 
