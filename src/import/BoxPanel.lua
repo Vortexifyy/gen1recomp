@@ -920,8 +920,28 @@ local function drawBody(imp, s, x, y, w, _, m)
           end
           BoxPanel.refresh(imp)
           local refreshed = imp._boxState
-          if refreshed then refreshed.notice, refreshed.noticeKind =
-            ("Loaded %d scanned Pokémon into the save picker."):format(countOrError), "ok" end
+          if refreshed then
+            local swordPath, swordCount
+            for _, scanned in ipairs(inventory.saves or {}) do
+              if scanned.generation == 8 and type(scanned.source_save) == "string" then
+                swordPath, swordCount = scanned.source_save, #(scanned.pokemon or {})
+                break
+              end
+            end
+            if swordPath then
+              for index, source in ipairs(refreshed.sources) do
+                if source.external and source.path == swordPath then
+                  refreshed.sourceIndex, refreshed.view = index, "pc"
+                  refreshed.pcBox, refreshed.pagePC, refreshed.selectedPC = 1, 1, {}
+                  readPC(refreshed)
+                  break
+                end
+              end
+            end
+            refreshed.notice, refreshed.noticeKind = swordPath
+              and ("Sword / Shield save selected · %d Pokémon found."):format(swordCount or 0)
+              or ("Loaded %d scanned Pokémon into the save picker."):format(countOrError), "ok"
+          end
         end)
     end },
     { label = "Rename this Box", icon = "pencil", action = function()
