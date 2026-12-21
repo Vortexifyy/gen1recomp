@@ -596,6 +596,18 @@ function Kit.keypressed(key)
     return FileBrowser.keypressed(key)
   end
   if Kit.focus then
+    if key == "v" and love and love.keyboard and love.system
+        and love.system.getClipboardText then
+      local ctrl = love.keyboard.isDown("lctrl", "rctrl")
+      local meta = love.keyboard.isDown("lgui", "rgui")
+      if ctrl or meta then
+        local ok, clipboard = pcall(love.system.getClipboardText)
+        if ok and type(clipboard) == "string" and clipboard ~= "" then
+          edits[#edits + 1] = clipboard:gsub("[\\r\\n]", "")
+        end
+        return true
+      end
+    end
     if key == "backspace" then edits[#edits + 1] = "\b" return true
     elseif key == "return" or key == "kpenter" or key == "escape" then
       edits[#edits + 1] = "\r" return true
