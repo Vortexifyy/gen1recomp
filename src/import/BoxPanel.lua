@@ -15,7 +15,7 @@ local PAL = Theme.PAL
 local BoxPanel = {}
 local pumpExternalSprites
 local refreshExternalIndex
-local WRITABLE_EXTERNAL = { switch_swsh = true, nds_dp = true, nds_pt = true, nds_hgss = true, ['3ds_oras'] = true }
+local WRITABLE_EXTERNAL = { switch_swsh = true, nds_dp = true, nds_pt = true, nds_hgss = true, nds_bw = true, nds_b2w2 = true, ['3ds_oras'] = true }
 local function isWritableExternal(source)
   return source and source.external and WRITABLE_EXTERNAL[source.adapter] == true
 end
