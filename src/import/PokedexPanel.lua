@@ -309,6 +309,20 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
       face = "primary", font = "small", active = shinyCaught,
       action = function() updateCaught(s, true) end,
     })
+  local locations = s.collection[s.selected] and s.collection[s.selected].locations or {}
+  if #locations > 0 then
+    local labels = {}
+    for _, record in ipairs(locations) do
+      local origin = record.origin or {}
+      local loc = record.location or {}
+      local where = loc.kind == "party"
+        and ("Party slot " .. tostring(loc.slot or "?"))
+        or ("Box " .. tostring(loc.box or "?") .. ", slot " .. tostring(loc.slot or "?"))
+      labels[#labels + 1] = tostring(origin.title or "External save") .. " · " .. where
+    end
+    Kit.textWrapped("micro", "Save origin: " .. table.concat(labels, "; "),
+      detailX + 8 * m.s, buttonY - 40 * m.s, detailW - 16 * m.s, PAL.muted, 2)
+  end
   Kit.textCenter("micro", "Collection status", detailX,
     buttonY - 16 * m.s, detailW, PAL.muted)
   Kit.text("micro", (#rows .. (s.query ~= "" and " search results" or " Pokémon in National Dex")),
