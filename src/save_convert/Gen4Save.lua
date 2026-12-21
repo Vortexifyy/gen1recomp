@@ -44,6 +44,12 @@ local function crc16(bytes, offset, length)
   return top * 256 + bot
 end
 
+local function byteTable(value)
+  local out = {}
+  for i = 1, #value do out[i] = value:byte(i) end
+  return out
+end
+
 local function p16(bytes, offset, value)
   bytes[offset + 1] = value % 256
   bytes[offset + 2] = math.floor(value / 256) % 256
@@ -159,7 +165,7 @@ function Gen4Save.write(bytes, changes, expected)
   local selected, why = detect(bytes, expected)
   if not selected then return nil, why end
   if type(changes) ~= "table" then return nil, "Gen 4 save changes are missing." end
-  local output = { bytes:byte(1, #bytes) }
+  local output = byteTable(bytes)
   local layout = selected.layout
   local partyOffset = selected.generalBase + layout.party
   local partyCount = math.min(bytes:byte(partyOffset - 3) or 0, PARTY_SLOTS)
