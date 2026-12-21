@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""Read-only Gen 4/5 Pokémon save scanner; standard library only.
+
+Usage:
+  py tools/save_convert/scan_external.py <save-file-or-folder>
+  py tools/save_convert/scan_external.py <save-file-or-folder> <adapter-id>
+
+Adapter IDs: nds_dp, nds_pt, nds_hgss, nds_bw, nds_b2w2.
+"""
+from __future__ import annotations
+
+import pathlib
+import struct
+import sys
+
+SAVE_SIZE = 0x80000
+PK_SIZE = 136
+ORDERS = [
+    (0, 1, 2, 3), (0, 1, 3, 2), (0, 2, 1, 3), (0, 3, 1, 2),
+    (0, 2, 3, 1), (0, 3, 2, 1), (1, 0, 2, 3), (1, 0, 3, 2),
+    (2, 0, 1, 3), (3, 0, 1, 2), (2, 0, 3, 1), (3, 0, 2, 1),
+    (1, 2, 0, 3), (1, 3, 0, 2), (2, 1, 0, 3), (3, 1, 0, 2),
+    (2, 3, 0, 1), (3, 2, 0, 1), (1, 2, 3, 0), (1, 3, 2, 0),
+    (2, 1, 3, 0), (3, 1, 2, 0), (2, 3, 1, 0), (3, 2, 1, 0),
+]
+
+
+def u16(data: bytes, offset: int) -> int:
+    return struct.unpack_from("<H", data, offset)[0]
+
+
+def u32(data: bytes, offset: int) -> int:
+    return struct.unpack_from("<I", data, offset)[0]
+
+
+def crc16(data: bytes) -> int:
+    top = bot = 0xFF
+    for byte in data:
+        x = byte ^ top
+        x ^= x >> 4
+        top = (bot ^ (x >> 3) ^ (x << 4)) & 0xFF
+        bot = (x ^ (x << 5)) & 0xFF
+    return (top << 8) | bot
+
+
+def checksum_pk(data: bytes) -> int:
+    return sum(u16(data, i) for i in range(8, 136, 2)) & 0xFFFF
+
+
+def crypt_pk(data: bytearray, seed: int) -> None:
+    for offset in range(8, 136, 2):
+        seed = (seed * 0x41C64E6D + 0x6073) & 0xFFFFFFFF
+        value = u16(data, offset) ^ (seed >> 16)
+        struct.pack_into("<H", data, offset, value)
+
+
+def shuffle_pk(data: bytearray, order_index: int) -> None:
+    order = ORDERS[order_index]
+    current = [0, 1, 2, 3]
+    for slot in range(3):
+        desired = order[slot]
+        found = current.index(desired, slot)
+        if found != slot:
+            a, b = 8 + slot * 32, 8 + found * 32
+            left, right = data[a:a + 32], data[b:b + 32]
+            data[a:a + 32], data[b:b + 32] = right, left
+            current[slot], current[found] = current[found], current[slot]
+
+
+def decode_pk(data: bytes):
+    if len(data) != PK_SIZE or not any(data):
+        return None
+    plain = data
+    if u16(plain, 6) != checksum_pk(plain):
+        candidate = bytearray(data)
+        pid = u32(candidate, 0)
+        seed = u16(candidate, 6)
+        crypt_pk(candidate, seed)
+        shuffle_pk(candidate, ((pid >> 13) & 31) % 24)
+        plain = bytes(candidate)
+    if u16(plain, 6) != checksum_pk(plain):
+        return None
+    species = u16(plain, 8)
+    if species == 0:
+        return None
+    pid, tid, sid = u32(plain, 0), u16(plain, 12), u16(plain, 14)
+    shiny = (tid ^ sid ^ (pid & 0xFFFF) ^ (pid >> 16)) < 8
+    return {"species": species, "shiny": shiny}
+
+
+GEN4_LAYOUTS = {
+    "dp": {"title": "Diamond / Pearl", "general": 0xC100, "storage": 0x121E0,
+           "storage_start": 0xC100, "footer": 0x14, "party": 0x98,
+           "box_base": 4, "box_stride": 0xFF0},
+    "pt": {"title": "Platinum", "general": 0xCF2C, "storage": 0x121E4,
+           "storage_start": 0xCF2C, "footer": 0x14, "party": 0xA0,
+           "box_base": 4, "box_stride": 0xFF0},
+    "hgss": {"title": "HeartGold / SoulSilver", "general": 0xF628, "storage": 0x12310,
+             "storage_start": 0xF700, "footer": 0x10, "party": 0x98,
+             "box_base": 0, "box_stride": 0x1000},
+}
+
+
+def valid_gen4_block(data: bytes, base: int, offset: int, size: int, footer: int) -> bool:
+    body = data[base + offset:base + offset + size - footer]
+    if len(body) != size - footer:
+        return False
+    return crc16(body) == u16(data, base + offset + size - 2)
+
+
+def gen4_newer(data: bytes, left: int, right: int, offset: int, size: int) -> int:
+    a = u32(data, left + offset + size - 0x14)
+    b = u32(data, right + offset + size - 0x14)
+    if a == 0xFFFFFFFF and b != 0xFFFFFFFE:
+        return right
+    if b == 0xFFFFFFFF and a != 0xFFFFFFFE:
+        return left
+    if a != b:
+        return left if a > b else right
+    minor_a = u32(data, left + offset + size - 0x10)
+    minor_b = u32(data, right + offset + size - 0x10)
+    return right if minor_b > minor_a else left
+
+
+def latest_gen4_block(data: bytes, offset: int, size: int, footer: int):
+    valid_a = valid_gen4_block(data, 0, offset, size, footer)
+    valid_b = valid_gen4_block(data, 0x40000, offset, size, footer)
+    if valid_a and valid_b:
+        return gen4_newer(data, 0, 0x40000, offset, size)
+    if valid_a:
+        return 0
+    if valid_b:
+        return 0x40000
+    return None
+
+
+def read_gen4(data: bytes, expected: str | None):
+    if len(data) != SAVE_SIZE:
+        raise ValueError("Gen 4 scan expects a 512 KB raw .sav file.")
+    matches = []
+    for key, layout in GEN4_LAYOUTS.items():
+        if expected and key != expected:
+            continue
+        general = latest_gen4_block(data, 0, layout["general"], layout["footer"])
+        storage = latest_gen4_block(
+            data, layout["storage_start"], layout["storage"], layout["footer"])
+        if general is not None and storage is not None:
+            matches.append((key, layout, general, storage))
+    if len(matches) != 1:
+        raise ValueError("Could not identify exactly one valid Gen 4 save layout.")
+    key, layout, general, storage = matches[0]
+    records = []
+    for box in range(18):
+        start = storage + layout["storage_start"] + layout["box_base"] + box * layout["box_stride"]
+        for slot in range(30):
+            mon = decode_pk(data[start + slot * PK_SIZE:start + (slot + 1) * PK_SIZE])
+            if mon:
+                records.append((mon, f"Box {box + 1}, slot {slot + 1}"))
+    party_offset = general + layout["party"]
+    count = min(data[party_offset - 3], 6)
+    for slot in range(count):
+        start = party_offset + slot * 236
+        mon = decode_pk(data[start:start + PK_SIZE])
+        if mon:
+            records.append((mon, f"Party slot {slot + 1}"))
+    return layout["title"], 4, records
+
+
+GEN5_LAYOUTS = {
+    "bw": {"title": "Black / White", "id": "nds_bw", "root": 0x23F00,
+           "backup": 0x24000, "size": 0x23F9C},
+    "b2w2": {"title": "Black 2 / White 2", "id": "nds_b2w2", "root": 0x25F00,
+             "backup": 0x26000, "size": 0x25F9C},
+}
+
+
+def gen5_blocks(layout):
+    root = layout["root"]
+    blocks = [(0, 0x3E0, 0x3E2, root)]
+    for box in range(24):
+        offset = 0x400 + box * 0x1000
+        blocks.append((offset, 0xFF0, offset + 0xFF2, root + (box + 1) * 2))
+    blocks.append((0x18E00, 0x534, 0x19336, root + 0x34))
+    blocks.append((root, layout["size"] - root - 0x10, root + 0x9A, root + 0x9A))
+    return blocks
+
+
+def valid_gen5_block(data: bytes, base: int, block) -> bool:
+    offset, length, checksum_offset, mirror = block
+    body = data[base + offset:base + offset + length]
+    if len(body) != length:
+        return False
+    checksum = crc16(body)
+    return checksum == u16(data, base + checksum_offset) == u16(data, base + mirror)
+
+
+def gen5_state(data: bytes, layout, base: int):
+    blocks = gen5_blocks(layout)
+    score = sum(valid_gen5_block(data, base, block) for block in blocks)
+    root = layout["root"]
+    if u32(data, base + root + 0x90) != layout["size"]:
+        return None
+    return score, u32(data, base + root + 0x8C)
+
+
+def read_gen5(data: bytes, expected: str | None):
+    if len(data) != SAVE_SIZE:
+        raise ValueError("Gen 5 scan expects a 512 KB raw .sav file.")
+    choices = []
+    for key, layout in GEN5_LAYOUTS.items():
+        if expected and key != expected:
+            continue
+        for base in (0, layout["backup"]):
+            state = gen5_state(data, layout, base)
+            if state and state[0] >= 20:
+                choices.append((state[1], state[0], key, layout, base))
+    if not choices:
+        raise ValueError("No valid Black/White or Black 2/White 2 save state found.")
+    newest = choices[0]
+    for candidate in choices[1:]:
+        delta = (candidate[0] - newest[0]) & 0xFFFFFFFF
+        if delta and delta < 0x80000000:
+            newest = candidate
+        elif candidate[0] == newest[0]:
+            _, _, _, old_layout, old_base = newest
+            _, _, _, new_layout, new_base = candidate
+            length = min(old_layout["size"], new_layout["size"])
+            if data[old_base:old_base + length] != data[new_base:new_base + length]:
+                raise ValueError("Two different valid Gen 5 save states have the same counter.")
+    _, score, key, layout, base = newest
+    blocks = gen5_blocks(layout)
+    records = []
+    for box in range(24):
+        block = blocks[box + 1]
+        if not valid_gen5_block(data, base, block):
+            continue
+        start = base + 0x400 + box * 0x1000
+        for slot in range(30):
+            mon = decode_pk(data[start + slot * PK_SIZE:start + (slot + 1) * PK_SIZE])
+            if mon:
+                records.append((mon, f"Box {box + 1}, slot {slot + 1}"))
+    party_block = blocks[25]
+    if valid_gen5_block(data, base, party_block):
+        count = min(data[base + 0x18E00 + 4], 6)
+        for slot in range(count):
+            start = base + 0x18E08 + slot * 220
+            mon = decode_pk(data[start:start + PK_SIZE])
+            if mon:
+                records.append((mon, f"Party slot {slot + 1}"))
+    return layout["title"], 5, records
+
+
+def scan(path: pathlib.Path, adapter: str | None):
+    data = path.read_bytes()
+    if adapter:
+        if adapter in ("nds_dp", "nds_pt", "nds_hgss"):
+            title, generation, records = read_gen4(data, adapter[4:])
+        elif adapter == "nds_bw":
+            title, generation, records = read_gen5(data, "bw")
+        elif adapter == "nds_b2w2":
+            title, generation, records = read_gen5(data, "b2w2")
+        else:
+            raise ValueError("Unknown adapter ID: " + adapter)
+    else:
+        try:
+            title, generation, records = read_gen4(data, None)
+        except ValueError:
+            title, generation, records = read_gen5(data, None)
+    print(f"File: {path}")
+    print(f"Detected: {title} (Gen {generation})")
+    print(f"Found {len(records)} Pokémon (read-only scan)")
+    print(" #    Species  Shiny    Location")
+    shinies = 0
+    for index, (mon, location) in enumerate(records, 1):
+        shiny = "SHINY" if mon["shiny"] else ""
+        shinies += bool(mon["shiny"])
+        print(f"{index:3d}  #{mon['species']:03d}  {shiny:<7}  {location}")
+    print(f"Shinies: {shinies}")
+
+
+def main():
+    if len(sys.argv) < 2:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    path = pathlib.Path(sys.argv[1])
+    adapter = sys.argv[2] if len(sys.argv) > 2 else None
+    paths = sorted(path.glob("*")) if path.is_dir() else [path]
+    paths = [p for p in paths if p.is_file() and (
+        not path.is_dir() or p.suffix.lower() in {".sav", ".dsv"})]
+    if not paths:
+        raise ValueError("No .sav or .dsv files found in that folder.")
+    failed = False
+    for file_path in paths:
+        try:
+            scan(file_path, adapter)
+        except Exception as error:
+            failed = True
+            print(f"{file_path}: {error}", file=sys.stderr)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as error:
+        print(error, file=sys.stderr)
+        raise SystemExit(1)
