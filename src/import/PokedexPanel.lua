@@ -17,6 +17,7 @@ local function state(imp)
     species = {}, byId = {}, selected = 1, query = "", generation = 0,
     loaded = false, loading = false, error = nil,
     collection = Collection.load(), collectionRevision = Collection.revision(),
+    importOpen = false, inventoryPath = "", importNotice = nil,
     spriteJobs = {}, sprites = {}, speciesJob = nil,
   }
   imp._pokedexState = s
@@ -161,8 +162,44 @@ local function updateCaught(s, shinyTab)
   s.collectionRevision = Collection.revision()
 end
 
+local function importInventory(s)
+  local path = (s.inventoryPath or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if path == "" then
+    s.importNotice = { ok = false, text = "Enter the path to your scanner inventory JSON." }
+    return
+  end
+  local file, openError = require("src.core.SaveData").openNative(path, "rb")
+  if not file then
+    s.importNotice = { ok = false, text = "Could not open that inventory file: " .. tostring(openError) }
+    return
+  end
+  local size = file:seek("end")
+  if not size or size > 4 * 1024 * 1024 then
+    file:close()
+    s.importNotice = { ok = false, text = "The inventory file is empty or larger than 4 MB." }
+    return
+  end
+  file:seek("set", 0)
+  local body = file:read("*a")
+  file:close()
+  local inventory, decodeError = require("src.link.Json").decode(body, 4 * 1024 * 1024)
+  if type(inventory) ~= "table" then
+    s.importNotice = { ok = false, text = "Could not read the scanner JSON: " .. tostring(decodeError) }
+    return
+  end
+  local ok, countOrError = Collection.importInventory(inventory)
+  if not ok then
+    s.importNotice = { ok = false, text = tostring(countOrError) }
+    return
+  end
+  s.collection = Collection.load()
+  s.collectionRevision = Collection.revision()
+  s.importNotice = { ok = true, text = ("Imported %d scanned Pokémon."):format(countOrError) }
+end
+
 function PokedexPanel.draw(imp, x, y, w, h, m)
   local s = state(imp)
+  local LV = require("src.import.LauncherView")
   local revision = Collection.revision()
   if s.collectionRevision ~= revision then
     s.collection = Collection.load()
@@ -178,6 +215,35 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
   Kit.textBold("button", "NATIONAL POKÉDEX", x, y, PAL.heading)
   Kit.textRight("small", ("%d caught  |  %d shiny"):format(count, shinyCount), x + w, y + 2 * m.s, PAL.muted)
   y = y + Kit.textHeight("button") + gap
+
+  local importH = math.max(Kit.tapMin(), 28 * m.s)
+  if Kit.button(x, y, w, importH,
+      s.importOpen and "Close inventory import" or "Import save scan JSON", {
+        id = "pokedex-import-toggle", face = "tab", font = "small",
+        active = s.importOpen,
+      }) then
+    s.importOpen = not s.importOpen
+    s.importNotice = nil
+  end
+  y = y + importH + gap
+  if s.importOpen then
+    local rowH = math.max(Kit.tapMin(), 34 * m.s)
+    local importButtonW = math.min(112 * m.s, w * 0.32)
+    s.inventoryPath = Kit.textfield("pokedex-inventory-path", x, y,
+      w - importButtonW - 6 * m.s, rowH, s.inventoryPath,
+      "Path to pokemon-save-inventory.json")
+    LV.btn(imp, x + w - importButtonW, y, importButtonW, rowH,
+      "pokedex-import-inventory", "Import", {
+        face = "primary", font = "small",
+        action = function() importInventory(s) end,
+      })
+    y = y + rowH + gap
+    if s.importNotice then
+      Kit.textWrapped("micro", s.importNotice.text, x, y, w,
+        s.importNotice.ok and PAL.green or PAL.red, 2)
+      y = y + 28 * m.s
+    end
+  end
 
   local searchH = math.max(Kit.tapMin(), 34 * m.s)
   local query = Kit.textfield("pokedex-search", x, y, w, searchH,
@@ -241,7 +307,6 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
   local listTop = Kit.scrollBegin(listX, y, listW, bodyH, s.listScroll, maxAt)
   local visibleFirst = math.max(1, math.floor(s.listScroll / (rowH + rowGap)) + 1)
   local visibleLast = math.min(#rows, math.ceil((s.listScroll + bodyH) / (rowH + rowGap)))
-  local LV = require("src.import.LauncherView")
   for i = visibleFirst, visibleLast do
     local entry = rows[i]
     local yy = listTop + (i - 1) * (rowH + rowGap)
@@ -331,13 +396,13 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
 end
 
 function PokedexPanel.textinput(imp, text)
-  if Kit.focus ~= "pokedex-search" then return false end
+  if Kit.focus ~= "pokedex-search" and Kit.focus ~= "pokedex-inventory-path" then return false end
   Kit.textinput(text)
   return true
 end
 
 function PokedexPanel.keypressed(imp, key)
-  if Kit.focus ~= "pokedex-search" then return false end
+  if Kit.focus ~= "pokedex-search" and Kit.focus ~= "pokedex-inventory-path" then return false end
   Kit.keypressed(key)
   return true
 end
