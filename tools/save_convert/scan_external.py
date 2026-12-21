@@ -439,8 +439,12 @@ def decode_pk8(data: bytes):
     if not 1 <= species <= 1025:
         return None
     pid, tid, sid = u32(plain, 0x1C), u16(plain, 0x0C), u16(plain, 0x0E)
+    nickname_bytes = bytes(plain[0x58:0x72])
+    nickname = nickname_bytes.decode("utf-16le", errors="ignore").split("\\x00", 1)[0].strip()
+    level = plain[0x148] if len(plain) > 0x148 else 0
     return {"species": species,
             "shiny": (tid ^ sid ^ (pid & 0xFFFF) ^ (pid >> 16)) < 16,
+            "level": level, "nickname": nickname,
             "record": data.hex(), "record_format": "pk8"}
 
 
@@ -513,6 +517,8 @@ def scan(path: pathlib.Path, adapter: str | None):
                 "location": location,
                 "record_format": mon["record_format"],
                 "record_data": mon["record"],
+                **({"level": mon["level"], "nickname": mon["nickname"]}
+                   if "level" in mon else {}),
             }
             for mon, location in records
         ],
