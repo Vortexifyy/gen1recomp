@@ -74,4 +74,4 @@ or copy-only until their title-specific writers are implemented. Cross-generatio
 conversion is not part of this Sword/Shield path.
 
 
-Sword/Shield read-only scanning is included in `scan_external.py` for the raw Switch `main` save format. It validates the save hash and block table, reads PK8 box and party records, and exports serialized records as `pk8` entries for the same Boxes import workflow. Folder scans also recognize an extensionless file named `main`. Sword/Shield writes are available only for valid same-generation PK8 records; transfers preserve the original serialized Pokémon record.
+Sword/Shield scanning is included in `scan_external.py` for the raw Switch `main` save format. It validates the save hash and block table, reads PK8 box and party records, and exports serialized records as `pk8` entries for the Boxes workflow. Folder scans also recognize an extensionless file named `main`. Sword/Shield writes are available only for valid same-generation PK8 records; transfers preserve the original serialized Pokémon record.
