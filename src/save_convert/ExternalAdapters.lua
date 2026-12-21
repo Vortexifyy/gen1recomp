@@ -1,5 +1,5 @@
--- ExternalAdapters -- installs read-only Nintendo DS save readers in the
--- external save registry. Existing Gen 1-3 save conversion is unchanged.
+-- ExternalAdapters -- installs DS, ORAS, and Sword/Shield save readers/writers
+-- in the external save registry. Existing Gen 1-3 save conversion is unchanged.
 
 local ExternalAdapters = {}
 local installed = false
