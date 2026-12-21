@@ -7,17 +7,19 @@ Usage:
   py tools/save_convert/scan_external.py <save-file-or-folder> --json <inventory.json>
 
 The JSON inventory retains each Pokémon's source game and box/party location.
-Adapter IDs: nds_dp, nds_pt, nds_hgss, nds_bw, nds_b2w2, 3ds_oras.
+Adapter IDs: nds_dp, nds_pt, nds_hgss, nds_bw, nds_b2w2, 3ds_oras, switch_swsh.
 """
 from __future__ import annotations
 
 import json
+import hashlib
 import pathlib
 import struct
 import sys
 
 SAVE_SIZE = 0x80000
 ORAS_SAVE_SIZE = 0x76000
+SWSH_SAVE_SIZE = 0x18764A
 PK_SIZE = 136
 ORDERS = [
     (0, 1, 2, 3), (0, 1, 3, 2), (0, 2, 1, 3), (0, 3, 1, 2),
@@ -320,6 +322,152 @@ def read_gen6_oras(data: bytes):
     return "Omega Ruby / Alpha Sapphire", 6, records
 
 
+
+SWSH_SAVE_SIZE = 0x18764A
+SWSH_INTRO = bytes.fromhex(
+    "9EC99CD70ED33C44FB9303DCEB39B42A1947E9634BA2334416BF82A2BA6355B6"
+    "3D9DF24B5F7B6AB2621DC21B68E5C8B53A059000E8A8103DE2ECF00CB2ED4F6D")
+SWSH_OUTRO = bytes.fromhex(
+    "D6C01C598BC8B8CB46E153FC828C757513E045DF32693C75F059F8D9A25FB217"
+    "E08052DBEA8973997579AFCB2E8007E6F126E0030AE66FF641BF7E59C2AE55FD")
+SWSH_XORPAD = bytes.fromhex(
+    "A092D10607DB32A1AE01F5C51E844FE353CA37F4A7B04DA018B7C297DA5F532B"
+    "75FA4816F8D48A6F6105F4E2FD04B5A30FFC4492CB32E61BB9B12E01B056533"
+    "6D2D1503DDE5B2E0E52FDDF2F7BCA6350A4675D2317C052E1A6307C2BB670365"
+    "B2A276933F5637B363F269BA3ED7A5300A448B3509E14A052DE7E102B1B776E00")
+SWSH_BOX_KEY, SWSH_PARTY_KEY = 0x0D66012C, 0x2985FE5D
+PK8_SIZE, PK8_PARTY_SIZE, SWSH_BOXES, SWSH_SLOTS = 0x148, 0x158, 32, 30
+
+
+def swsh_xorshift(seed: int):
+    state = seed
+    for _ in range(seed.bit_count()):
+        state ^= (state << 2) & 0xFFFFFFFF
+        state ^= state >> 15
+        state ^= (state << 13) & 0xFFFFFFFF
+        state &= 0xFFFFFFFF
+    counter = 0
+    while True:
+        yield (state >> (counter * 8)) & 0xFF
+        if counter == 3:
+            state ^= (state << 2) & 0xFFFFFFFF
+            state ^= state >> 15
+            state ^= (state << 13) & 0xFFFFFFFF
+            state &= 0xFFFFFFFF
+            counter = 0
+        else:
+            counter += 1
+
+
+def read_swsh_blocks(data: bytes) -> dict[int, bytes]:
+    if len(data) != SWSH_SAVE_SIZE:
+        raise ValueError("Sword / Shield scan expects a 0x18764A raw main save.")
+    expected_hash = hashlib.sha256(SWSH_INTRO + data[:-32] + SWSH_OUTRO).digest()
+    if expected_hash != data[-32:]:
+        raise ValueError("Sword / Shield save hash is invalid or unsupported.")
+    payload = bytearray(data[:-32])
+    for i in range(len(payload)):
+        payload[i] ^= SWSH_XORPAD[i % 0x7F]
+    blocks = {}
+    offset = 0
+    type_sizes = {3: 1, 8: 1, 9: 2, 10: 4, 11: 8, 12: 1,
+                  13: 2, 14: 4, 15: 8, 16: 4, 17: 8}
+    while offset < len(payload):
+        if len(payload) - offset < 5:
+            raise ValueError("Sword / Shield block table is truncated.")
+        key = u32(payload, offset)
+        offset += 4
+        stream = swsh_xorshift(key)
+        kind = payload[offset] ^ next(stream)
+        offset += 1
+        if kind in (1, 2, 3):
+            raw = b""
+        elif kind in (4, 5):
+            if offset + 4 > len(payload):
+                raise ValueError("Sword / Shield block header is truncated.")
+            count = u32(payload, offset) ^ sum(next(stream) << (8 * i) for i in range(4))
+            offset += 4
+            if kind == 5:
+                subtype = payload[offset] ^ next(stream)
+                offset += 1
+                if subtype not in type_sizes:
+                    raise ValueError("Sword / Shield array type is unsupported.")
+                count *= type_sizes[subtype]
+            if count < 0 or offset + count > len(payload):
+                raise ValueError("Sword / Shield block length is invalid.")
+            raw = bytes(value ^ next(stream) for value in payload[offset:offset + count])
+            offset += count
+        else:
+            if kind not in type_sizes:
+                raise ValueError("Sword / Shield block type is unsupported.")
+            count = type_sizes[kind]
+            raw = bytes(value ^ next(stream) for value in payload[offset:offset + count])
+            offset += count
+        if key in blocks:
+            raise ValueError("Sword / Shield save contains duplicate block keys.")
+        blocks[key] = raw
+    return blocks
+
+
+def decode_pk8(data: bytes):
+    if len(data) not in (PK8_SIZE, PK8_PARTY_SIZE) or not any(data):
+        return None
+    plain = bytearray(data)
+    ec = u32(plain, 0)
+    seed = ec
+    for offset in range(8, PK8_SIZE, 2):
+        seed = (seed * 0x41C64E6D + 0x6073) & 0xFFFFFFFF
+        struct.pack_into("<H", plain, offset, u16(plain, offset) ^ (seed >> 16))
+    if len(plain) > PK8_SIZE:
+        seed = ec
+        for offset in range(PK8_SIZE, PK8_PARTY_SIZE, 2):
+            seed = (seed * 0x41C64E6D + 0x6073) & 0xFFFFFFFF
+            struct.pack_into("<H", plain, offset, u16(plain, offset) ^ (seed >> 16))
+    order = ORDERS[((ec >> 13) & 31) % 24]
+    current = [0, 1, 2, 3]
+    for slot in range(3):
+        desired = order[slot]
+        found = current.index(desired, slot)
+        if found != slot:
+            a, b = 8 + slot * 80, 8 + found * 80
+            left, right = plain[a:a + 80], plain[b:b + 80]
+            plain[a:a + 80], plain[b:b + 80] = right, left
+            current[slot], current[found] = current[found], current[slot]
+    if u16(plain, 6) != (sum(u16(plain, i) for i in range(8, PK8_SIZE, 2)) & 0xFFFF):
+        return None
+    species = u16(plain, 8)
+    if not 1 <= species <= 1025:
+        return None
+    pid, tid, sid = u32(plain, 0x1C), u16(plain, 0x0C), u16(plain, 0x0E)
+    return {"species": species,
+            "shiny": (tid ^ sid ^ (pid & 0xFFFF) ^ (pid >> 16)) < 16,
+            "record": data.hex(), "record_format": "pk8"}
+
+
+def read_swsh(data: bytes):
+    blocks = read_swsh_blocks(data)
+    box, party = blocks.get(SWSH_BOX_KEY), blocks.get(SWSH_PARTY_KEY)
+    if box is None or len(box) != SWSH_BOXES * SWSH_SLOTS * PK8_PARTY_SIZE:
+        raise ValueError("Sword / Shield box block is missing or has an unsupported layout.")
+    if party is None or len(party) != 6 * PK8_PARTY_SIZE + 4:
+        raise ValueError("Sword / Shield party block is missing or has an unsupported layout.")
+    records = []
+    for index in range(SWSH_BOXES * SWSH_SLOTS):
+        start = index * PK8_PARTY_SIZE
+        raw = box[start:start + PK8_PARTY_SIZE]
+        mon = decode_pk8(raw)
+        if mon:
+            records.append((mon, f"Box {index // SWSH_SLOTS + 1}, slot {index % SWSH_SLOTS + 1}"))
+    count = min(party[6 * PK8_PARTY_SIZE], 6)
+    for slot in range(count):
+        start = slot * PK8_PARTY_SIZE
+        mon = decode_pk8(party[start:start + PK8_PARTY_SIZE])
+        if mon:
+            records.append((mon, f"Party slot {slot + 1}"))
+    return "Sword / Shield", 8, records
+
+
+
 def scan(path: pathlib.Path, adapter: str | None):
     data = path.read_bytes()
     if adapter:
@@ -331,10 +479,14 @@ def scan(path: pathlib.Path, adapter: str | None):
             title, generation, records = read_gen5(data, "b2w2")
         elif adapter == "3ds_oras":
             title, generation, records = read_gen6_oras(data)
+        elif adapter == "switch_swsh":
+            title, generation, records = read_swsh(data)
         else:
             raise ValueError("Unknown adapter ID: " + adapter)
     elif len(data) == ORAS_SAVE_SIZE:
         title, generation, records = read_gen6_oras(data)
+    elif len(data) == SWSH_SAVE_SIZE:
+        title, generation, records = read_swsh(data)
     else:
         try:
             title, generation, records = read_gen4(data, None)
@@ -386,15 +538,15 @@ def main():
     adapter = args[1] if len(args) > 1 else None
     paths = sorted(path.glob("*")) if path.is_dir() else [path]
     paths = [p for p in paths if p.is_file() and (
-        not path.is_dir() or p.suffix.lower() in {".sav", ".dsv"})]
+        not path.is_dir() or (p.suffix.lower() in {".sav", ".dsv"} or p.name.lower() == "main"))]
     if not paths:
         raise ValueError("No .sav or .dsv files found in that folder.")
     failed = False
     saves = []
     for file_path in paths:
         try:
-            if path.is_dir() and adapter is None and file_path.stat().st_size not in {SAVE_SIZE, ORAS_SAVE_SIZE}:
-                print(f"Skipping: {file_path} (not a supported raw DS or ORAS save)")
+            if path.is_dir() and adapter is None and file_path.stat().st_size not in {SAVE_SIZE, ORAS_SAVE_SIZE, SWSH_SAVE_SIZE}:
+                print(f"Skipping: {file_path} (not a supported DS, ORAS, or Sword/Shield save)")
                 continue
             saves.append(scan(file_path, adapter))
         except Exception as error:
