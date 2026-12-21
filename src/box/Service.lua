@@ -244,35 +244,48 @@ end
 
 function Service:withdraw(source, refs, pcBox, repair)
   if type(refs) ~= "table" or #refs == 0 then return nil, "Select Pokémon to withdraw." end
-  if source and source.external and source.generation == 8 and source.adapter == "switch_swsh" then
-    if repair then return nil, "Sword records must be moved without editing their Pokémon data." end
-    if type(pcBox) ~= "number" or pcBox ~= math.floor(pcBox) or pcBox < 0 or pcBox > 32 then
-      return nil, "Choose a valid Sword box or Party destination."
+  if source and source.external then
+    local writable = source.adapter == "switch_swsh" or source.adapter == "3ds_oras"
+      or source.adapter == "nds_dp" or source.adapter == "nds_pt" or source.adapter == "nds_hgss"
+    if not writable then
+      return nil, "This external save is still read-only for transfers."
     end
-    local Gen8Save = require("src.save_convert.Gen8Save")
+    if repair then return nil, "External Pokémon records must move without editing their data." end
+    local isSword = source.adapter == "switch_swsh"
+    local maxBox = isSword and 32 or source.adapter == "3ds_oras" and 31 or 18
+    if type(pcBox) ~= "number" or pcBox ~= math.floor(pcBox)
+        or pcBox < (isSword and 0 or 1) or pcBox > maxBox then
+      return nil, "Choose a valid destination box."
+    end
+    local expectedFormat = isSword and "pk8" or source.generation == 6 and "pk6" or "pk136"
     local selectedEntries, inserts, ids = {}, {}, {}
     for _, ref in ipairs(refs) do
       local entry = Store.at(self.state, ref.box, ref.slot)
       if not entry or ids[entry.id] then return nil, "A selected Home Pokémon is missing." end
-      if not entry.external or entry.generation ~= 8 or not entry.mon
-          or entry.mon.recordFormat ~= "pk8" or type(entry.mon.recordData) ~= "string" then
-        return nil, "Only unchanged Sword / Shield Pokémon can be moved back to Sword."
+      if not entry.external or entry.generation ~= source.generation or not entry.mon
+          or entry.mon.recordFormat ~= expectedFormat or type(entry.mon.recordData) ~= "string" then
+        return nil, "Only unchanged same-generation Pokémon records can move into this save."
       end
       ids[entry.id] = true
       selectedEntries[#selectedEntries + 1] = { ref = ref, entry = entry }
       inserts[#inserts + 1] = { recordData = entry.mon.recordData,
-        location = pcBox == 0 and { kind = "party" } or { kind = "box", box = pcBox } }
+        location = isSword and pcBox == 0 and { kind = "party" } or { kind = "box", box = pcBox } }
     end
-    local wrote, writeWhy, backup = Gen8Save.writeFile(source.path, { insert = inserts })
+    local wrote, writeWhy, backup
+    if isSword then
+      wrote, writeWhy, backup = require("src.save_convert.Gen8Save").writeFile(source.path, { insert = inserts })
+    else
+      wrote, writeWhy, backup = require("src.save_convert.ExternalSave").writeFile(
+        source.adapter, source.path, { insert = inserts })
+    end
     if not wrote then return nil, writeWhy end
     local nextState = Store.copy(self.state)
-    for _, item in ipairs(selectedEntries) do
-      nextState.boxes[item.ref.box].mons[item.ref.slot] = nil
-    end
+    for _, item in ipairs(selectedEntries) do nextState.boxes[item.ref.box].mons[item.ref.slot] = nil end
     nextState.revision = nextState.revision + 1
     local committed, why = self:commit(nextState, nil, nil, nil)
     if not committed then
-      return nil, "Sword was updated, but Home could not remove its copies. The Sword backup is " .. tostring(backup) .. ". " .. tostring(why)
+      return nil, "The destination save was updated, but Home could not remove its copies. Backup: "
+        .. tostring(backup) .. ". " .. tostring(why)
     end
     return true
   end
