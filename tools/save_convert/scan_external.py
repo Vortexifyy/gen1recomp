@@ -506,10 +506,20 @@ def scan(path: pathlib.Path, adapter: str | None):
         shinies += bool(mon["shiny"])
         print(f"{index:3d}  #{mon['species']:03d}  {shiny:<7}  {location}")
     print(f"Shinies: {shinies}")
+    detected_adapter = adapter or {
+        "Diamond / Pearl": "nds_dp",
+        "Platinum": "nds_pt",
+        "HeartGold / SoulSilver": "nds_hgss",
+        "Black / White": "nds_bw",
+        "Black 2 / White 2": "nds_b2w2",
+        "Omega Ruby / Alpha Sapphire": "3ds_oras",
+        "Pokémon Sword / Shield": "switch_swsh",
+    }.get(title, "scan-json")
     return {
         "source_save": str(path.resolve()),
         "source_game": title,
         "generation": generation,
+        "adapter": detected_adapter,
         "pokemon": [
             {
                 "species": mon["species"],
