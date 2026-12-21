@@ -59,7 +59,7 @@ end
 function Collection.lastInventoryPath()
   local path = love.filesystem.read("pokedex_inventory_path.txt")
   if type(path) ~= "string" then return "" end
-  return path:gsub("[\\r\\n]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+  return path:gsub("[\r\n]", ""):gsub("^%s+", ""):gsub("%s+$", "")
 end
 
 function Collection.importInventory(inventory, inventoryPath)
