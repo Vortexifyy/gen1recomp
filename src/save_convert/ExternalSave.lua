@@ -116,6 +116,52 @@ function ExternalSave.write(adapterId, bytes, changes)
   return output
 end
 
+function ExternalSave.writeFile(adapterId, path, changes)
+  require("src.save_convert.ExternalAdapters").install(ExternalSave)
+  local SaveData = require("src.core.SaveData")
+  local function readFile(name)
+    local file, why = SaveData.openNative(name, "rb")
+    if not file then return nil, why end
+    local bytes = file:read("*a")
+    file:close()
+    return bytes
+  end
+  local function writeFile(name, bytes)
+    local file, why = SaveData.openNative(name, "wb")
+    if not file then return nil, why end
+    local ok, err = file:write(bytes)
+    if file.flush then file:flush() end
+    file:close()
+    if ok == nil then return nil, err end
+    return true
+  end
+  local original, why = readFile(path)
+  if not original then return nil, "Could not read external save: " .. tostring(why) end
+  local output
+  output, why = ExternalSave.write(adapterId, original, changes)
+  if not output then return nil, why end
+  local checked
+  checked, why = ExternalSave.read(output, adapterId)
+  if not checked then return nil, "The staged save failed format verification: " .. tostring(why) end
+  local backup, temp = path .. ".g1r.bak", path .. ".g1r.tmp"
+  local ok
+  ok, why = writeFile(backup, original)
+  if not ok then return nil, "Could not back up the external save: " .. tostring(why) end
+  ok, why = writeFile(temp, output)
+  if not ok then return nil, "Could not stage the external save: " .. tostring(why) end
+  local staged
+  staged, why = readFile(temp)
+  if staged ~= output then return nil, "The staged save did not verify; original is untouched." end
+  ok, why = writeFile(path, output)
+  local applied = ok and readFile(path)
+  if not applied or applied ~= output or not ExternalSave.read(applied, adapterId) then
+    writeFile(path, original)
+    return nil, "Could not verify the changed save; the original was restored."
+  end
+  pcall(SaveData.removeNative, temp)
+  return true, checked, backup
+end
+
 function ExternalSave.canTransfer(adapterId, record, destination)
   local adapter = adapters[adapterId]
   if not adapter then return nil, "The source save adapter is unavailable." end
