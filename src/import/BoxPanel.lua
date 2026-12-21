@@ -76,6 +76,30 @@ local function readPC(s)
   end
 end
 
+local function refreshSwordIndex(s, source)
+  local SaveData = require("src.core.SaveData")
+  local Gen8Save = require("src.save_convert.Gen8Save")
+  local ExternalDex = require("src.save_convert.ExternalDex")
+  local file, why = SaveData.openNative(source.path, "rb")
+  if not file then return nil, "Could not reopen Sword save: " .. tostring(why) end
+  local bytes = file:read("*a")
+  file:close()
+  local save
+  save, why = Gen8Save.read(bytes)
+  if not save then return nil, why end
+  for _, record in ipairs(save.records) do record.isShiny = record.shiny == true end
+  local index
+  index, why = ExternalDex.load(s.service.fs)
+  if not index then return nil, why end
+  local updated
+  updated, why = ExternalDex.sync(index, {
+    source = { savePath = source.path, title = "Sword / Shield", generation = 8, adapter = "switch_swsh" },
+    records = save.records,
+  })
+  if not updated then return nil, why end
+  return ExternalDex.save(s.service.fs, updated)
+end
+
 function BoxPanel.refresh(imp)
   UI.close(imp)
   require("src.ui.kit.Transition").clear("box")
@@ -96,8 +120,8 @@ function BoxPanel.refresh(imp)
   for id, scanned in pairs(dex and dex.sources or {}) do
     s.sources[#s.sources + 1] = {
       external = true, externalId = id, path = scanned.path or id,
-      title = scanned.title, generation = scanned.generation,
-      label = scanned.title .. " · scanned save",
+      title = scanned.title, generation = scanned.generation, adapter = scanned.adapter,
+      label = scanned.title .. " · save",
     }
   end
   local was = previous.sources and previous.sources[previous.sourceIndex]
@@ -790,13 +814,13 @@ local function controls(imp, s, x, y, w, m, gridW)
     or (s.pcBox == 0 and "Choose a PC box" or "PC box " .. s.pcBox)
   local game = source and (source.external and source.title or GameVersion.info(source.version).label) or "game"
   UI.dropdown(imp, x, y, w, h, "transfer-target", "To: " .. (kind == "box" and game .. " · " or "") .. target,
-    locations(s, kind == "box", false), kind == "pc" and s.box or s.pcBox, function(value)
+    locations(s, kind == "box", source and source.external and source.adapter == "switch_swsh"), kind == "pc" and s.box or s.pcBox, function(value)
       if kind == "pc" then s.box, s.railFirst = value, nil else s.pcBox = value end
     end, kind == "pc" and "package" or "monitor")
   y = y + h + gap
   local label = kind == "pc"
-    and ((source and source.external and "Copy %d to Box" or "Store %d in Box"):format(n))
-    or ("Send %d to game"):format(n)
+    and ((source and source.external and "Move %d to Box" or "Store %d in Box"):format(n))
+    or ((source and source.external and source.adapter == "switch_swsh" and "Move %d to Sword" or "Send %d to game"):format(n))
   local compact = w < 560 * m.s
   local multiW, selectW = 86 * m.s, 145 * m.s
   local primaryW = compact and w - multiW - gap or w - multiW - selectW - h - 3 * gap
@@ -816,13 +840,42 @@ local function controls(imp, s, x, y, w, m, gridW)
             if not envelope then return nil, why end
             envelopes[#envelopes + 1] = envelope
           end
-          return s.service:depositExternal(envelopes, s.box)
+          local deposited, why = s.service:depositExternal(envelopes, s.box)
+          if not deposited then return nil, why end
+          if source.adapter == "switch_swsh" then
+            local removals = {}
+            for _, ref in ipairs(refs) do
+              local record = indexed.records[ref.key]
+              removals[#removals + 1] = {
+                recordData = record.mon.recordData, location = record.location,
+              }
+            end
+            local moved, writeWhy = require("src.save_convert.Gen8Save").writeFile(
+              source.path, { remove = removals })
+            if not moved then
+              return nil, "Copied to Home, but Sword was left unchanged: " .. tostring(writeWhy)
+            end
+            local refreshed, refreshWhy = refreshSwordIndex(s, source)
+            if not refreshed then
+              return true, "Moved to Home and updated Sword; refresh its save index: " .. tostring(refreshWhy)
+            end
+            return true
+          end
+          return true
         end
         if kind == "pc" then return s.service:deposit(source, refs, s.box, s.pcBody, repair) end
-        return s.service:withdraw(source, refs, s.pcBox, repair)
-      end, source and source.external and "Copied Pokémon into Home Box."
+        local moved, why = s.service:withdraw(source, refs, s.pcBox, repair)
+        if not moved then return nil, why end
+        if source and source.external and source.adapter == "switch_swsh" then
+          local refreshed, refreshWhy = refreshSwordIndex(s, source)
+          if not refreshed then return true, "Moved to Sword and updated Home; refresh its save index: " .. tostring(refreshWhy) end
+        end
+        return true
+      end, source and source.external and source.adapter == "switch_swsh"
+          and (kind == "pc" and "Moved Pokémon from Sword to Home Box." or "Moved Pokémon to Sword; Home Box updated.")
+        or (source and source.external and "Copied Pokémon into Home Box."
         or (repair and (kind == "pc" and "Pokémon repaired and deposited." or "Pokémon repaired and withdrawn.")
-        or (kind == "pc" and "Pokémon deposited." or "Pokémon withdrawn.")))
+        or (kind == "pc" and "Pokémon deposited." or "Pokémon withdrawn."))))
     end
     if source and source.external and kind == "pc" then return transfer(false) end
     local illegal = s.service:audit(source, refs, kind)
@@ -838,7 +891,7 @@ local function controls(imp, s, x, y, w, m, gridW)
     options[#options + 1] = { id = "cancel", label = "Cancel", icon = "x" }
     UI.open(imp, #illegal == 1 and "Repair illegal Pokémon?" or ("Repair %d illegal Pokémon?"):format(#illegal),
       options, nil, function(id) if id == "repair" then transfer(true) end end)
-  end, true, n == 0 or not source or kind == "box" and (s.pcBox == 0 or source.external))
+  end, true, n == 0 or not source or kind == "box" and (source.external and source.adapter ~= "switch_swsh"))
   button(imp, x + primaryW + gap, y, 86 * m.s, h, "multi", "Multi",
     function() s.multi = s.multi == false end, s.multi ~= false)
   local bx = x + primaryW + multiW + 2 * gap
