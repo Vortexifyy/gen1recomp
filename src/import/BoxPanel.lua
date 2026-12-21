@@ -15,7 +15,10 @@ local PAL = Theme.PAL
 local BoxPanel = {}
 local function LV() return require("src.import.LauncherView") end
 
-local function externalSpeciesName(species)
+local function externalSpeciesName(species, s)
+  local dexEntry = s and s.imp and s.imp._pokedexState
+    and s.imp._pokedexState.byId and s.imp._pokedexState.byId[tonumber(species)]
+  if dexEntry and type(dexEntry.name) == "string" then return dexEntry.name end
   local fallback = ("Species #%03d"):format(tonumber(species) or 0)
   local ok, data = pcall(Catalog.get, "sapphire")
   if not ok or type(data) ~= "table" or type(data.names) ~= "table"
@@ -43,7 +46,7 @@ local function readPC(s)
       if record.origin and record.origin.savePath == source.path then
         local location, mon = record.location, record.mon
         local species = tonumber(mon.species) or 0
-        local name = externalSpeciesName(species)
+        local name = externalSpeciesName(species, s)
         local row = {
           where = location.kind, box = location.box or 0,
           index = location.slot, key = record.id, source = source.title,
@@ -78,7 +81,7 @@ function BoxPanel.refresh(imp)
   Catalog.reset()
   local previous = imp._boxState or {}
   local service, why = Service.open()
-  local s = { service = service, notice = why or (service and service.recoveryNotice), noticeKind = why and "error" or "info",
+  local s = { imp = imp, service = service, notice = why or (service and service.recoveryNotice), noticeKind = why and "error" or "info",
     sources = Service.sources(),
     sourceIndex = 1, box = previous.box or 1,
     pcBox = previous.pcBox or 1, query = previous.query or "", sort = previous.sort or "slot",
@@ -304,10 +307,43 @@ local function panel(x, y, w, h, accent)
   Theme.card(x, y, w, h, { shadow = true, stroke = accent or PAL.line, strokeA = 0.65, strokeW = 2 })
 end
 
+local function externalSprite(entry, s)
+  local dex = tonumber(entry.display and entry.display.national) or tonumber(entry.mon and entry.mon.species)
+  if not dex then return nil end
+  local shiny = entry.display and entry.display.shiny == true
+  local key = tostring(dex) .. (shiny and ":shiny" or ":normal")
+  s.externalSprites = s.externalSprites or {}
+  if s.externalSprites[key] ~= nil then return s.externalSprites[key] or nil end
+  local pokedex = s.imp and s.imp._pokedexState
+  local pair = pokedex and pokedex.sprites and pokedex.sprites[dex]
+  local image = pair and pair[shiny and "shiny" or "normal"]
+  if not image then
+    local path = "pokedex_sprites/" .. tostring(dex) .. (shiny and "_shiny" or "") .. ".png"
+    if love.filesystem.getInfo(path, "file") then
+      local ok, loaded = pcall(love.graphics.newImage, path)
+      if ok then image = loaded end
+    end
+  end
+  s.externalSprites[key] = image or false
+  return image
+end
+
 local function art(entry, x, y, size, small, s)
   if entry.external then
-    Kit.textCenterBold("micro", ("#%03d"):format(tonumber(entry.display.national) or 0),
-      x, y + (size - Kit.textHeight("micro")) / 2, size, entry.display.shiny and PAL.yellow or PAL.heading)
+    local image = externalSprite(entry, s)
+    if image then
+      local iw, ih = image:getDimensions()
+      local scale = math.min(size / iw, size / ih)
+      love.graphics.setColor(1, 1, 1, 1)
+      love.graphics.draw(image, x + (size - iw * scale) / 2,
+        y + (size - ih * scale) / 2, 0, scale, scale)
+    else
+      local name = externalSpeciesName(entry.display and entry.display.national
+        or entry.mon and entry.mon.species, s)
+      Kit.textCenterBold("micro", Kit.ellipsize("micro", name, size),
+        x, y + (size - Kit.textHeight("micro")) / 2, size,
+        entry.display and entry.display.shiny and PAL.yellow or PAL.heading)
+    end
     return
   end
   local image, version = Catalog.art(entry)
@@ -495,7 +531,9 @@ local function detail(imp, s, x, y, w, m, compact, inspectOnly)
       y + (compact and 12 or 148) * m.s, w - 2 * pad, PAL.muted, 2)
     return h
   end
-  local name = tostring(entry.display.species)
+  local name = entry.external
+    and externalSpeciesName(entry.display.national or entry.mon and entry.mon.species, s)
+    or tostring(entry.display.species)
   local nickname = entry.display.name ~= entry.display.species and tostring(entry.display.name) or nil
   local size = compact and math.max(128, 108 * m.s) or math.min(w - 2 * pad, 140 * m.s)
   local tw = compact and w - 2 * pad - size - gap or w - 2 * pad
