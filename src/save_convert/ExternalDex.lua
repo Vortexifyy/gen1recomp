@@ -131,6 +131,27 @@ function ExternalDex.count(state)
   return total
 end
 
+-- Aggregate source records into Pokédex rows while retaining every location.
+function ExternalDex.pokedex(state)
+  local rows = {}
+  for _, record in ipairs(ExternalDex.list(state)) do
+    local species = record.mon.species
+    local row = rows[species]
+    if not row then
+      row = { species = species, caught = true, shiny = false, locations = {} }
+      rows[species] = row
+    end
+    row.shiny = row.shiny or record.mon.isShiny
+    row.locations[#row.locations + 1] = record
+  end
+  return rows
+end
+
+function ExternalDex.locations(state, species)
+  local row = ExternalDex.pokedex(state)[species]
+  return row and row.locations or {}
+end
+
 function ExternalDex.load(fs)
   local body = fs.read(ExternalDex.PATH)
   if not body then
