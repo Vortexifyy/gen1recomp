@@ -81,6 +81,46 @@ function Collection.importInventory(inventory, inventoryPath)
   return true, ExternalDex.count(nextState), rememberedPath
 end
 
+function Collection.copyExternalToHome(species)
+  species = tonumber(species)
+  if not species or species < 1 or species > 1025 then return false, "Choose a valid Pokédex entry." end
+  local ExternalDex = require("src.save_convert.ExternalDex")
+  local TransferRecord = require("src.save_convert.TransferRecord")
+  local Home = require("src.save_convert.ExternalHome")
+  local index, why = ExternalDex.load(love.filesystem)
+  if not index then return false, why end
+  local home
+  home, why = Home.load(love.filesystem)
+  if not home then return false, why end
+  local locations = ExternalDex.locations(index, species)
+  if #locations == 0 then return false, "No scanned save record is indexed for this Pokémon." end
+  local copied, skipped = 0, 0
+  for _, location in ipairs(locations) do
+    local transfer, transferWhy = TransferRecord.fromIndexed(location)
+    if transfer then
+      local inserted
+      for box = 1, Home.BOXES do
+        if Home.free(home, box) then
+          local nextHome
+          nextHome, inserted = Home.deposit(home, transfer, box)
+          if nextHome then home = nextHome; copied = copied + 1 end
+          break
+        end
+      end
+      if not inserted then skipped = skipped + 1 end
+    else
+      skipped = skipped + 1
+      why = transferWhy
+    end
+  end
+  if copied == 0 then return false, why or "No complete Pokémon records were available to copy." end
+  local saved
+  saved, why = Home.save(love.filesystem, home)
+  if not saved then return false, why end
+  revision = revision + 1
+  return true, copied, skipped, Home.count(home)
+end
+
 function Collection.markCaught(id, shiny)
   id = tonumber(id)
   if not id or id < 1 or id > 1025 then return false end
