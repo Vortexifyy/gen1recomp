@@ -34,7 +34,7 @@ The discovery path is read-only. A write is done to a separate output image firs
 `ExternalSave.read(bytes, adapterId, source)` attaches provenance to the returned save and every Pokémon record. The optional `source` table accepts `id` and `path`; each record's `origin` includes the detected adapter/title, generation, save identity/path, and the party or box location.
 
 The launcher-wide National Pokédex merges indexed external records into caught/shiny status and shows source game plus box/party location in the species details (`src/import/PokedexCollection.lua`, `src/import/PokedexPanel.lua`).
-The launcher panel imports the Python scanner's JSON output by path using its **Import save scan JSON** control. The current scanner export contains species/shiny/location metadata, not a writable Pokémon record; these imported entries support tracking and provenance only.
+The launcher panel imports the Python scanner's JSON output by path using its **Import save scan JSON** control. The scanner preserves each PK4, PK5, PK6, or PK8 record and identifies its title adapter for same-generation save moves.
 After a successful import, the launcher remembers the inventory JSON path for the next visit. The button reloads that latest inventory; it does not launch Python or rescan raw save files.
 
 `src/save_convert/ExternalDex.lua` provides a separate persistent index for those records. `ExternalDex.sync(state, save)` replaces one scanned source at a time, preserving other games' entries; `list`, `count`, `pokedex`, `locations`, `load`, `save`, and `removeSource` support the index lifecycle. `pokedex` groups caught species while retaining every source-save location, including shiny status. These entries remain separate from native Box storage until title-specific conversion and write support is ready.
@@ -64,14 +64,13 @@ adapters must explicitly approve and convert a record before a save writer can
 commit it. This is the shared handoff for ORAS and future Switch formats.
 
 The visible Box store accepts generation-neutral external records. The Boxes tab
-lists imported external save files, browses party and box locations, and moves
-selected Sword/Shield records into a Home Box by writing a verified updated raw
-`main` save and removing the source slots. Moving a compatible PK8 record back to
-Sword/Shield writes and verifies the save before removing its Home copy. The
-writer keeps a `.g1r.bak` backup beside the save and validates the updated save
-hash and block structure before completing. Other scanned saves remain read-only
-or copy-only until their title-specific writers are implemented. Cross-generation
-conversion is not part of this Sword/Shield path.
+can move same-generation records between Home and supported save files: DS Gen 4
+(Diamond/Pearl, Platinum, HeartGold/SoulSilver), DS Gen 5 (Black/White and Black
+2/White 2), ORAS Gen 6, and Sword/Shield Gen 8. Writes preserve the serialized
+Pokémon record, update the title-specific checksums, verify the changed save by
+reading it again, and keep a `.g1r.bak` backup beside the source. Moves into DS
+and ORAS saves target PC boxes; Sword/Shield also supports Party as a destination.
+Cross-generation conversion and other 3DS titles are not included.
 
 
-Sword/Shield scanning is included in `scan_external.py` for the raw Switch `main` save format. It validates the save hash and block table, reads PK8 box and party records, and exports serialized records as `pk8` entries for the Boxes workflow. Folder scans also recognize an extensionless file named `main`. Sword/Shield writes are available only for valid same-generation PK8 records; transfers preserve the original serialized Pokémon record.
+The scanner handles raw Gen 4/5 DS saves, decrypted ORAS exports, and raw Sword/Shield `main` saves. It exports serialized PK4/PK5/PK6/PK8 records plus a title-specific adapter ID. Sword/Shield reads validate the save hash and block table; ORAS reads validate the BEEF block table; DS reads validate their save blocks. Folder scans also recognize an extensionless file named `main`. Current writers support same-generation record moves into PC boxes, and Sword/Shield can also receive party moves.
