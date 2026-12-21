@@ -35,7 +35,21 @@ local function writeAll(entries)
 end
 
 function Collection.load()
-  return readAll()
+  local entries = readAll()
+  local ok, dex = pcall(function()
+    local index = require("src.save_convert.ExternalDex").load(love.filesystem)
+    return type(index) == "table" and require("src.save_convert.ExternalDex").pokedex(index) or {}
+  end)
+  if ok and type(dex) == "table" then
+    for id, row in pairs(dex) do
+      local entry = entries[id] or { caught = false, shiny = false }
+      entry.caught = true
+      entry.shiny = entry.shiny or row.shiny == true
+      entry.locations = row.locations
+      entries[id] = entry
+    end
+  end
+  return entries
 end
 
 function Collection.revision()
