@@ -274,7 +274,14 @@ function Gen8Save.write(bytes, changes)
   end
   local changedBox, changedParty=box.data,party.data
   local count=math.min(changedParty:byte(6*SLOT_SIZE+1) or 0,6)
-  for _,item in ipairs(changes.remove or {}) do
+  local removals={}
+  for _,item in ipairs(changes.remove or {}) do removals[#removals+1]=item end
+  table.sort(removals,function(a,b)
+    local la,lb=a.location or a,b.location or b
+    if la.kind=="party" and lb.kind=="party" then return (la.slot or 0)>(lb.slot or 0) end
+    return la.kind=="party" and lb.kind~="party"
+  end)
+  for _,item in ipairs(removals) do
     local loc=item.location or item
     local raw=fromHex(item.recordData or item.record_data or "")
     if not raw then return nil,"A selected Sword Pokémon has invalid record data." end
@@ -361,6 +368,7 @@ function Gen8Save.writeFile(path, changes)
     writeFile(path,original)
     return nil,"Could not verify the updated Sword save; the original was restored."
   end
+  pcall(SaveData.removeNative,temp)
   return true,check,backup
 end
 
