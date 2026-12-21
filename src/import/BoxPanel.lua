@@ -515,7 +515,11 @@ local function detail(imp, s, x, y, w, m, compact, inspectOnly)
   if not compact then
     local origin = entry.external and (entry.sourceTitle or "External save")
       or GameVersion.info(entry.version).label
-    Kit.text("micro", origin .. (entry.display.egg and " · Egg" or entry.display.shiny and " · Shiny" or ""), tx, ty, PAL.muted)
+    local sourceLocation = entry.external and entry.origin and entry.origin.location
+      and entry.origin.location.label
+    Kit.textWrapped("micro", origin .. (sourceLocation and " · " .. sourceLocation or "")
+      .. (entry.display.egg and " · Egg" or entry.display.shiny and " · Shiny" or ""),
+      tx, ty, tw, PAL.muted, 2)
   end
   local by = y + h - Kit.tapMin() - pad
   if not inspectOnly and not entry.external then button(imp, compact and tx or x + pad, by, compact and tw or w - 2 * pad, Kit.tapMin(),
