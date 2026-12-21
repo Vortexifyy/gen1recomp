@@ -819,7 +819,8 @@ local function controls(imp, s, x, y, w, m, gridW)
     end, kind == "pc" and "package" or "monitor")
   y = y + h + gap
   local label = kind == "pc"
-    and ((source and source.external and "Move %d to Box" or "Store %d in Box"):format(n))
+    and ((source and source.external and source.adapter == "switch_swsh" and "Move %d to Box"
+      or source and source.external and "Copy %d to Box" or "Store %d in Box"):format(n))
     or ((source and source.external and source.adapter == "switch_swsh" and "Move %d to Sword" or "Send %d to game"):format(n))
   local compact = w < 560 * m.s
   local multiW, selectW = 86 * m.s, 145 * m.s
