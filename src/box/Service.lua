@@ -247,12 +247,14 @@ function Service:withdraw(source, refs, pcBox, repair)
   if source and source.external then
     local writable = source.adapter == "switch_swsh" or source.adapter == "3ds_oras"
       or source.adapter == "nds_dp" or source.adapter == "nds_pt" or source.adapter == "nds_hgss"
+      or source.adapter == "nds_bw" or source.adapter == "nds_b2w2"
     if not writable then
       return nil, "This external save is still read-only for transfers."
     end
     if repair then return nil, "External Pokémon records must move without editing their data." end
     local isSword = source.adapter == "switch_swsh"
-    local maxBox = isSword and 32 or source.adapter == "3ds_oras" and 31 or 18
+    local maxBox = isSword and 32 or source.adapter == "3ds_oras" and 31
+      or (source.adapter == "nds_bw" or source.adapter == "nds_b2w2") and 24 or 18
     if type(pcBox) ~= "number" or pcBox ~= math.floor(pcBox)
         or pcBox < (isSword and 0 or 1) or pcBox > maxBox then
       return nil, "Choose a valid destination box."
