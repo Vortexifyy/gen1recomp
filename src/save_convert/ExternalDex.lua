@@ -48,10 +48,12 @@ function ExternalDex.validate(state)
         return nil, "An external Pokémon record is invalid."
       end
       if record.mon.recordData ~= nil then
-        local expected = record.mon.recordFormat == "pk6" and 464
-          or record.mon.recordFormat == "pk136" and 272 or nil
-        if not expected or type(record.mon.recordData) ~= "string"
-            or #record.mon.recordData ~= expected
+        local format = record.mon.recordFormat
+        if type(format) ~= "string" or #format > 32
+            or not format:match("^[a-z0-9_%-]+$")
+            or type(record.mon.recordData) ~= "string"
+            or #record.mon.recordData < 2 or #record.mon.recordData > 2048
+            or #record.mon.recordData % 2 ~= 0
             or record.mon.recordData:find("[^0-9a-fA-F]") then
           return nil, "An external Pokémon's preserved record is invalid."
         end
