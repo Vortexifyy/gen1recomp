@@ -94,7 +94,7 @@ function Collection.copyExternalToHome(species)
   if not home then return false, why end
   local locations = ExternalDex.locations(index, species)
   if #locations == 0 then return false, "No scanned save record is indexed for this Pokémon." end
-  local copied, skipped = 0, 0
+  local copied, existing, skipped = 0, 0, 0
   for _, location in ipairs(locations) do
     local transfer, transferWhy = TransferRecord.fromIndexed(location)
     if transfer then
@@ -103,7 +103,10 @@ function Collection.copyExternalToHome(species)
         if Home.free(home, box) then
           local nextHome
           nextHome, inserted = Home.deposit(home, transfer, box)
-          if nextHome then home = nextHome; copied = copied + 1 end
+          if nextHome then
+            home = nextHome
+            if inserted and inserted.existing then existing = existing + 1 else copied = copied + 1 end
+          end
           break
         end
       end
@@ -113,12 +116,12 @@ function Collection.copyExternalToHome(species)
       why = transferWhy
     end
   end
-  if copied == 0 then return false, why or "No complete Pokémon records were available to copy." end
+  if copied == 0 and existing == 0 then return false, why or "No complete Pokémon records were available to copy." end
   local saved
   saved, why = Home.save(love.filesystem, home)
   if not saved then return false, why end
   revision = revision + 1
-  return true, copied, skipped, Home.count(home)
+  return true, copied, existing, skipped, Home.count(home)
 end
 
 function Collection.markCaught(id, shiny)
