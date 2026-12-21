@@ -4,7 +4,9 @@
 Usage:
   py tools/save_convert/scan_external.py <save-file-or-folder>
   py tools/save_convert/scan_external.py <save-file-or-folder> <adapter-id>
+  py tools/save_convert/scan_external.py <save-file-or-folder> --json <inventory.json>
 
+The JSON inventory retains each Pokémon's source game and box/party location.
 Adapter IDs: nds_dp, nds_pt, nds_hgss, nds_bw, nds_b2w2.
 """
 from __future__ import annotations
@@ -327,7 +329,7 @@ def main():
             print(f"{file_path}: {error}", file=sys.stderr)
     if json_path is not None:
         json_path.write_text(
-            json.dumps({"saves": saves}, indent=2) + "\\n",
+            json.dumps({"saves": saves}, indent=2) + chr(10),
             encoding="utf-8",
         )
         print(f"JSON inventory: {json_path.resolve()}")
