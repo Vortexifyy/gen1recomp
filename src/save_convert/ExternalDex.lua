@@ -169,7 +169,7 @@ function ExternalDex.syncInventory(state, inventory)
         savePath = scanned.source_save,
         title = scanned.source_game,
         generation = scanned.generation,
-        adapter = scanned.generation == 8 and "switch_swsh" or "scan-json",
+        adapter = scanned.adapter or (scanned.generation == 8 and "switch_swsh" or "scan-json"),
       },
       records = records,
     })
