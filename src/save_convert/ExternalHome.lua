@@ -53,6 +53,19 @@ function Home.deposit(state, record, box)
   if not whole(box, 1, Home.BOXES) then return nil, "Choose a valid Home box." end
   local safe, recordWhy = TransferRecord.validate(record)
   if not safe then return nil, recordWhy end
+  local function sameOrigin(existing, incoming)
+    local a, b = existing and existing.origin, incoming and incoming.origin
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    local x, y = a.location or {}, b.location or {}
+    return a.savePath == b.savePath and x.kind == y.kind and x.box == y.box and x.slot == y.slot
+  end
+  for b = 1, Home.BOXES do
+    for s, entry in pairs(state.boxes[b] or {}) do
+      if sameOrigin(entry.record, safe) then
+        return state, { id = entry.id, box = b, slot = s, existing = true }
+      end
+    end
+  end
   local slot = Home.free(state, box)
   if not slot then return nil, "That Home box is full." end
   local nextState = {
