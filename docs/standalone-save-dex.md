@@ -1,0 +1,42 @@
+# Standalone multi-generation save Pokédex
+
+This feature is a save-file tool, independent of ROM recognition and of the game's runtime.
+
+## Scope
+
+Use the existing Gen 1–3 save conversion and Box model as the first adapters. Add save adapters for:
+- Nintendo DS: Diamond/Pearl/Platinum, HeartGold/SoulSilver, Black/White, Black 2/White 2.
+- Nintendo 3DS: X/Y, Omega Ruby/Alpha Sapphire, Sun/Moon, Ultra Sun/Ultra Moon.
+- Nintendo Switch: Let's Go Pikachu/Eevee, Sword/Shield, Brilliant Diamond/Shining Pearl, Legends: Arceus, Scarlet/Violet.
+
+Each adapter must identify the title, validate the save structure, read party and storage Pokémon, and write back only when the format and checksums are understood. Do not mutate a source save during discovery.
+
+## Shared model
+
+An imported Pokémon record needs a stable app ID plus:
+- source title, save identity, and save path;
+- party or storage location (box and slot where applicable);
+- generation, species, form, nickname, level, held item, moves, and shiny state;
+- the original serialized record and origin metadata needed for lossless return.
+
+The universal Pokédex aggregates records from all registered saves. It should display every location when duplicates exist. The Box remains the staging area for transfers.
+
+## Adapter boundary
+
+Every title adapter should implement:
+1. `identify(bytes)`: return a title and confidence, or a readable unsupported/invalid reason.
+2. `read(bytes)`: return trainer/save identity and party/storage records with source locations.
+3. `write(bytes, changes)`: return a new save image, preserving unrelated data and updating integrity fields.
+4. `canTransfer(record, destination)` and `convert(record, destination)`: report restrictions and produce an explicit conversion result.
+
+The discovery path is read-only. A write is done to a separate output image first; the app can then verify it by re-reading that image before offering replacement/export.
+
+## Format notes
+
+DS, 3DS, and Switch are families of different save layouts, not one format each. Implement per title family and share lower-level Pokémon record codecs where layouts truly match. Begin with DS Gen 4 and Gen 5 as separate adapters, then 3DS Gen 6 and Gen 7, then Switch titles. Require decrypted save exports as input; console-specific encryption/key handling is outside the first adapter layer.
+
+## Reference
+
+- Existing Gen 1–3 import/export contract: [save-conversion.md](save-conversion.md)
+- Existing app storage and migration: [src/box/Store.lua](../src/box/Store.lua), [src/box/Migration.lua](../src/box/Migration.lua)
+- PKHeX's public save implementations are useful format references, especially [SAV4](https://github.com/kwsch/PKHeX/blob/master/PKHeX.Core/Saves/SAV4.cs) and its per-title subclasses. PKHeX expects save files that are not encrypted with console-specific keys ([README](https://github.com/kwsch/PKHeX#supported-file-types)).
