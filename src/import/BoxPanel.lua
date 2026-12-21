@@ -616,7 +616,7 @@ local function thumbnail(imp, s, x, y, w, h, m, kind, box)
     local source = s.sources[s.sourceIndex]
     local generation = source and (source.generation or GameVersion.generation(source.version))
     capacity = s.pcBox == 0 and 6 or source
-      and (generation == 3 or source.external and generation == 6) and 30 or 20
+      and (generation == 3 or source.external) and 30 or 20
     for _, row in ipairs(s.pcRows) do
       if (s.pcBox == 0 and row.where == "party") or row.where == "box" and row.box == s.pcBox then
         entries[row.index] = row.entry; occupied = occupied + 1
