@@ -58,6 +58,7 @@ function Home.deposit(state, record, box)
     if type(a) ~= "table" or type(b) ~= "table" then return false end
     local x, y = a.location or {}, b.location or {}
     return a.savePath == b.savePath and x.kind == y.kind and x.box == y.box and x.slot == y.slot
+      and existing.recordData == incoming.recordData and existing.recordFormat == incoming.recordFormat
   end
   for b = 1, Home.BOXES do
     for s, entry in pairs(state.boxes[b] or {}) do
