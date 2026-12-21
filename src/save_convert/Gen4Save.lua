@@ -2,6 +2,7 @@
 -- Reads the latest valid general and storage blocks from Diamond/Pearl,
 -- Platinum, or HeartGold/SoulSilver. Input is the 0x80000 raw save image.
 
+local bit = require("bit")
 local Pokemon = require("src.save_convert.Gen45Pokemon")
 local Gen4Save = {}
 
