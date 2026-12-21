@@ -147,6 +147,12 @@ function ExternalDex.syncInventory(state, inventory)
         species = pokemon.species,
         isShiny = pokemon.is_shiny,
       }
+      if type(pokemon.level) == "number" and pokemon.level >= 1 and pokemon.level <= 100 then
+        mon.level = math.floor(pokemon.level)
+      end
+      if type(pokemon.nickname) == "string" and #pokemon.nickname <= 64 then
+        mon.nickname = pokemon.nickname
+      end
       if pokemon.record_data ~= nil or pokemon.record_format ~= nil then
         mon.recordData = pokemon.record_data
         mon.recordFormat = pokemon.record_format
