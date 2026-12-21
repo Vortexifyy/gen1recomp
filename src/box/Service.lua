@@ -30,7 +30,21 @@ function Service.open(fs)
       if not entry.external then entry.display = Catalog.describe(entry.version, entry.mon) end
     end
   end
-  return setmetatable({ fs = fs, state = state, body = body, recoveryNotice = notice }, Service)
+  local service = setmetatable({ fs = fs, state = state, body = body, recoveryNotice = notice }, Service)
+  -- Migrate copies made by the earlier hidden external Home store into visible Box slots.
+  local oldHome = require("src.save_convert.ExternalHome").load(fs)
+  if oldHome then
+    for _, entry in ipairs(require("src.save_convert.ExternalHome").list(oldHome)) do
+      if entry.record then
+        local targetBox
+        for box = 1, Store.BOXES do
+          if Store.free(service.state, box) then targetBox = box; break end
+        end
+        if targetBox then service:depositExternal(entry.record, targetBox) end
+      end
+    end
+  end
+  return service
 end
 
 function Service.sources()
