@@ -13,11 +13,12 @@ local SPRITE_ROOT = "pokedex_sprites"
 
 local function state(imp)
   if imp._pokedexState then return imp._pokedexState end
+  local inventoryPath = Collection.lastInventoryPath()
   local s = {
     species = {}, byId = {}, selected = 1, query = "", generation = 0,
     loaded = false, loading = false, error = nil,
     collection = Collection.load(), collectionRevision = Collection.revision(),
-    importOpen = false, inventoryPath = "", importNotice = nil,
+    importOpen = inventoryPath ~= "", inventoryPath = inventoryPath, importNotice = nil,
     spriteJobs = {}, sprites = {}, speciesJob = nil,
   }
   imp._pokedexState = s
@@ -187,14 +188,16 @@ local function importInventory(s)
     s.importNotice = { ok = false, text = "Could not read the scanner JSON: " .. tostring(decodeError) }
     return
   end
-  local ok, countOrError = Collection.importInventory(inventory)
+  local ok, countOrError, pathNotice = Collection.importInventory(inventory, path)
   if not ok then
     s.importNotice = { ok = false, text = tostring(countOrError) }
     return
   end
   s.collection = Collection.load()
   s.collectionRevision = Collection.revision()
-  s.importNotice = { ok = true, text = ("Imported %d scanned Pokémon."):format(countOrError) }
+  s.inventoryPath = path
+  s.importNotice = { ok = true,
+    text = pathNotice or ("Imported %d scanned Pokémon. Path remembered."):format(countOrError) }
 end
 
 function PokedexPanel.draw(imp, x, y, w, h, m)
