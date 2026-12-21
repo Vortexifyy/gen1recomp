@@ -76,6 +76,22 @@ local function readPC(s)
   end
 end
 
+local function removeSwordIndexRecords(s, source, refs)
+  local ExternalDex = require("src.save_convert.ExternalDex")
+  local index, why = ExternalDex.load(s.service.fs)
+  if not index then return nil, why end
+  local indexed = index.sources[source.externalId]
+  if not indexed then return nil, "That Sword save is no longer indexed." end
+  for _, ref in ipairs(refs) do
+    if not indexed.records[ref.key] then
+      return nil, "A moved Pokémon was already missing from the Sword save index."
+    end
+    indexed.records[ref.key] = nil
+  end
+  index.revision = index.revision + 1
+  return ExternalDex.save(s.service.fs, index)
+end
+
 local function refreshSwordIndex(s, source)
   local SaveData = require("src.core.SaveData")
   local Gen8Save = require("src.save_convert.Gen8Save")
@@ -856,9 +872,9 @@ local function controls(imp, s, x, y, w, m, gridW)
             if not moved then
               return nil, "Copied to Home, but Sword was left unchanged: " .. tostring(writeWhy)
             end
-            local refreshed, refreshWhy = refreshSwordIndex(s, source)
-            if not refreshed then
-              return true, "Moved to Home and updated Sword; refresh its save index: " .. tostring(refreshWhy)
+            local indexedRemoved, indexWhy = removeSwordIndexRecords(s, source, refs)
+            if not indexedRemoved then
+              return nil, "Nickit was moved out of Sword, but G1R could not update its Sword listing: " .. tostring(indexWhy)
             end
             return true
           end
