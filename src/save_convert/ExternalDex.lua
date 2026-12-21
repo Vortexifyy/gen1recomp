@@ -47,6 +47,17 @@ function ExternalDex.validate(state)
           or type(record.mon.isShiny) ~= "boolean" or not locationKey(record.location) then
         return nil, "An external Pokémon record is invalid."
       end
+      if record.mon.recordData ~= nil then
+        local expected = record.mon.recordFormat == "pk6" and 464
+          or record.mon.recordFormat == "pk136" and 272 or nil
+        if not expected or type(record.mon.recordData) ~= "string"
+            or #record.mon.recordData ~= expected
+            or record.mon.recordData:find("[^0-9a-fA-F]") then
+          return nil, "An external Pokémon's preserved record is invalid."
+        end
+      elseif record.mon.recordFormat ~= nil then
+        return nil, "An external Pokémon record format has no saved record."
+      end
     end
   end
   return state
@@ -74,7 +85,7 @@ function ExternalDex.sync(state, save)
     local recordId = id .. "/" .. key
     records[recordId] = {
       id = recordId,
-      mon = record,
+      mon = record.mon or record,
       location = record.location,
       origin = {
         adapter = source.adapter,
@@ -130,10 +141,19 @@ function ExternalDex.syncInventory(state, inventory)
       else
         return nil, "A scanned Pokémon has an unknown box or party location."
       end
+      local mon = {
+        species = pokemon.species,
+        isShiny = pokemon.is_shiny,
+      }
+      if pokemon.record_data ~= nil or pokemon.record_format ~= nil then
+        mon.recordData = pokemon.record_data
+        mon.recordFormat = pokemon.record_format
+      end
       records[#records + 1] = {
         species = pokemon.species,
         isShiny = pokemon.is_shiny,
         location = location,
+        mon = mon,
       }
     end
     local updated, why = ExternalDex.sync(nextState, {
