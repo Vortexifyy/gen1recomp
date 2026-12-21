@@ -89,7 +89,7 @@ def decode_pk(data: bytes):
         return None
     pid, tid, sid = u32(plain, 0), u16(plain, 12), u16(plain, 14)
     shiny = (tid ^ sid ^ (pid & 0xFFFF) ^ (pid >> 16)) < 8
-    return {"species": species, "shiny": shiny, "record": data.hex(), "record_format": "pk4_5"}
+    return {"species": species, "shiny": shiny, "record": data.hex(), "record_format": "pk136"}
 
 
 GEN4_LAYOUTS = {
