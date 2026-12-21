@@ -513,7 +513,7 @@ def scan(path: pathlib.Path, adapter: str | None):
         "Black / White": "nds_bw",
         "Black 2 / White 2": "nds_b2w2",
         "Omega Ruby / Alpha Sapphire": "3ds_oras",
-        "Pokémon Sword / Shield": "switch_swsh",
+        "Sword / Shield": "switch_swsh",
     }.get(title, "scan-json")
     return {
         "source_save": str(path.resolve()),
