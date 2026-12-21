@@ -3,9 +3,9 @@
 -- converts them. This keeps ORAS PK6 and future Switch formats extensible.
 local TransferRecord = { FORMAT = 1 }
 
-local function validHex(value, size)
-  return type(value) == "string" and #value == size * 2
-    and value:find("[^0-9a-fA-F]") == nil
+local function validHex(value)
+  return type(value) == "string" and #value >= 2 and #value <= 2048
+    and #value % 2 == 0 and value:find("[^0-9a-fA-F]") == nil
 end
 
 function TransferRecord.fromIndexed(record)
@@ -14,9 +14,9 @@ function TransferRecord.fromIndexed(record)
     return nil, "Choose a complete external Pokémon record."
   end
   local mon, origin = record.mon, record.origin
-  local sizes = { pk6 = 232, pk136 = 136 }
-  local size = sizes[mon.recordFormat]
-  if not size or not validHex(mon.recordData, size) then
+  local validFormat = type(mon.recordFormat) == "string"
+    and #mon.recordFormat <= 32 and mon.recordFormat:match("^[a-z0-9_%-]+$") ~= nil
+  if not validFormat or not validHex(mon.recordData) then
     return nil, "This inventory entry has no complete serialized Pokémon record. Rescan its save with the current scanner."
   end
   if type(mon.species) ~= "number" or mon.species < 1
