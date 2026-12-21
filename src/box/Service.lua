@@ -224,8 +224,9 @@ function Service:depositExternal(records, box)
           break
         end
       end
+      local displayName = type(safe.nickname) == "string" and safe.nickname ~= "" and safe.nickname or name
       local display = {
-        name = name, species = name, national = safe.species, level = 0,
+        name = displayName, species = name, national = safe.species, level = safe.level or 0,
         types = "", moves = "", item = "", shiny = safe.isShiny, egg = false,
       }
       nextState.boxes[box].mons[slot] = {
