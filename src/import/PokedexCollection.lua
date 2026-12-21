@@ -87,6 +87,17 @@ function Collection.homeCount()
   return state and Home.count(state) or 0
 end
 
+function Collection.homeLocations(species)
+  local Home = require("src.save_convert.ExternalHome")
+  local state = Home.load(love.filesystem)
+  local out = {}
+  if not state then return out end
+  for _, entry in ipairs(Home.list(state)) do
+    if entry.record and entry.record.species == tonumber(species) then out[#out + 1] = entry end
+  end
+  return out
+end
+
 function Collection.copyExternalToHome(species)
   species = tonumber(species)
   if not species or species < 1 or species > 1025 then return false, "Choose a valid Pokédex entry." end
