@@ -231,7 +231,7 @@ function Service:depositExternal(records, box)
       nextState.boxes[box].mons[slot] = {
         id = nextState.nextId, version = "external", generation = origin.generation,
         external = true, externalKey = externalKey, mon = safe, display = display,
-        sourceTitle = origin.title,
+        origin = Store.copy(origin), sourceTitle = origin.title,
       }
       nextState.nextId, added = nextState.nextId + 1, added + 1
     end
