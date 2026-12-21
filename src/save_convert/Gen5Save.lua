@@ -1,24 +1,25 @@
--- Gen5Save -- read-only scanner for decrypted Nintendo DS Gen 5 save images.
--- Supports the 0x80000 raw save image used by Black/White and Black 2/White 2.
--- This module never changes its input. It scans only checksum-valid blocks.
+-- Gen5Save -- read-only scanner for raw Nintendo DS Gen 5 save images.
+-- Supports Black/White and Black 2/White 2 save states in 512 KB images.
+-- This module never changes its input. It selects the state with the newest
+-- save counter and scans only checksum-valid Pokémon blocks.
 
 local bit = require("bit")
 local Pokemon = require("src.save_convert.Gen45Pokemon")
 local Gen5Save = {}
 
-local PARTITION = 0x40000
 local SAVE_SIZE = 0x80000
-local BOX_COUNT = 24
-local BOX_SLOTS = 30
-local BOX_BASE = 0x400
-local BOX_STRIDE = 0x1000
-local PARTY_BASE = 0x18E00
-local PARTY_COUNT = 6
-local PARTY_STRIDE = 220
+local BOX_COUNT, BOX_SLOTS = 24, 30
+local BOX_BASE, BOX_STRIDE = 0x400, 0x1000
+local PARTY_BASE, PARTY_COUNT, PARTY_STRIDE = 0x18E00, 6, 220
 
 local function u16(bytes, offset)
   local a, b = bytes:byte(offset + 1, offset + 2)
   return a + b * 256
+end
+
+local function u32(bytes, offset)
+  local a, b, c, d = bytes:byte(offset + 1, offset + 4)
+  return a + b * 256 + c * 65536 + d * 16777216
 end
 
 local function crc16(bytes, offset, length)
@@ -40,7 +41,7 @@ local function blockValid(bytes, base, offset, length, checksumOffset, mirrorOff
     and checksum == u16(bytes, base + mirrorOffset)
 end
 
-local function layout(name, root, partyChecksumOffset)
+local function layout(name, root, backup, stateSize)
   local blocks = {
     { offset = 0, length = 0x3E0, checksum = 0x3E2, mirror = root },
   }
@@ -53,17 +54,21 @@ local function layout(name, root, partyChecksumOffset)
   end
   blocks[#blocks + 1] = {
     offset = PARTY_BASE, length = 0x0534,
-    checksum = 0x19336, mirror = partyChecksumOffset,
+    checksum = 0x19336, mirror = root + 0x34,
   }
-  return { name = name, root = root, blocks = blocks }
+  blocks[#blocks + 1] = {
+    offset = root, length = stateSize - root - 0x10,
+    checksum = root + 0x9A, mirror = root + 0x9A,
+  }
+  return { name = name, root = root, backup = backup, stateSize = stateSize, blocks = blocks }
 end
 
 local LAYOUTS = {
-  layout("Black / White", 0x23F00, 0x23F34),
-  layout("Black 2 / White 2", 0x25F00, 0x25F34),
+  layout("Black / White", 0x23F00, 0x24000, 0x23F9C),
+  layout("Black 2 / White 2", 0x25F00, 0x26000, 0x25F9C),
 }
 
-local function scorePartition(bytes, base, candidate)
+local function scoreState(bytes, base, candidate)
   local score = 0
   for _, block in ipairs(candidate.blocks) do
     if blockValid(bytes, base, block.offset, block.length, block.checksum, block.mirror) then
@@ -73,29 +78,42 @@ local function scorePartition(bytes, base, candidate)
   return score
 end
 
+local function counter(bytes, base, candidate)
+  local size = u32(bytes, base + candidate.root + 0x90)
+  if size ~= candidate.stateSize then return nil end
+  return u32(bytes, base + candidate.root + 0x8C)
+end
+
+local function newer(a, b)
+  local delta = (a - b) % 4294967296
+  return delta ~= 0 and delta < 2147483648
+end
+
 local function choose(bytes, expected)
   if type(bytes) ~= "string" or #bytes ~= SAVE_SIZE then
     return nil, "Gen 5 support currently expects a 512 KB raw .sav image."
   end
-  local best, bestScore, tied
+  local best, bestCount, bestScore, conflict
   for _, candidate in ipairs(LAYOUTS) do
     if not expected or candidate.name == expected then
-      for _, base in ipairs({0, PARTITION}) do
-        local score = scorePartition(bytes, base, candidate)
-        if score >= 20 then
-          if bestScore == nil or score > bestScore then
-            best, bestScore, tied = { layout = candidate, base = base }, score, false
-          elseif score == bestScore then
-            local old = bytes:sub(best.base + 1, best.base + 0x26000)
-            local now = bytes:sub(base + 1, base + 0x26000)
-            if old ~= now then tied = true end
+      for _, base in ipairs({0, candidate.backup}) do
+        local score = scoreState(bytes, base, candidate)
+        local saveCount = counter(bytes, base, candidate)
+        if score >= 20 and saveCount ~= nil then
+          if bestCount == nil or newer(saveCount, bestCount) then
+            best = { layout = candidate, base = base }
+            bestCount, bestScore, conflict = saveCount, score, false
+          elseif saveCount == bestCount then
+            local old = bytes:sub(best.base + 1, best.base + candidate.stateSize)
+            local now = bytes:sub(base + 1, base + candidate.stateSize)
+            if old ~= now then conflict = true end
           end
         end
       end
     end
   end
-  if tied then return nil, "Both Gen 5 save copies appear valid but differ; refusing to guess which is current." end
-  if not best then return nil, "No valid Black/White or Black 2/White 2 save blocks were found." end
+  if conflict then return nil, "Two different Gen 5 save states have the same counter; refusing to guess." end
+  if not best then return nil, "No valid Black/White or Black 2/White 2 save state was found." end
   return best, nil, bestScore
 end
 
@@ -119,11 +137,10 @@ function Gen5Save.read(bytes, expected)
   if not selected then return nil, why end
   local base, records, warnings = selected.base, {}, {}
   for box = 0, BOX_COUNT - 1 do
-    local blockOffset = BOX_BASE + box * BOX_STRIDE
     local block = selected.layout.blocks[box + 2]
     local valid = blockValid(bytes, base, block.offset, block.length, block.checksum, block.mirror)
     if valid then
-      local start = base + blockOffset
+      local start = base + BOX_BASE + box * BOX_STRIDE
       for slot = 0, BOX_SLOTS - 1 do
         decodeSlot(bytes, start + slot * Pokemon.SIZE, {
           kind = "box", box = box + 1, slot = slot + 1,
@@ -134,10 +151,9 @@ function Gen5Save.read(bytes, expected)
       warnings[#warnings + 1] = ("Skipped Box %d because its save-block checksum is invalid."):format(box + 1)
     end
   end
-  local partyBlock = selected.layout.blocks[#selected.layout.blocks]
-  local partyValid = blockValid(bytes, base, partyBlock.offset, partyBlock.length,
-    partyBlock.checksum, partyBlock.mirror)
-  if partyValid then
+  local partyBlock = selected.layout.blocks[BOX_COUNT + 2]
+  if blockValid(bytes, base, partyBlock.offset, partyBlock.length,
+      partyBlock.checksum, partyBlock.mirror) then
     local partyCount = math.min(bytes:byte(base + PARTY_BASE + 5) or 0, PARTY_COUNT)
     for slot = 0, partyCount - 1 do
       local start = base + PARTY_BASE + 8 + slot * PARTY_STRIDE
