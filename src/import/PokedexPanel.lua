@@ -115,7 +115,7 @@ end
 
 local function changeSelection(s, id)
   if not s.byId[id] then return end
-  s.selected = id
+  s.selected, s.homeNotice = id, nil
 end
 
 local GENERATION_RANGES = {
@@ -216,7 +216,7 @@ function PokedexPanel.draw(imp, x, y, w, h, m)
   local count, shinyCount = progress(s, false), progress(s, true)
   local total = #s.species > 0 and #s.species or 1025
   Kit.textBold("button", "NATIONAL POKÉDEX", x, y, PAL.heading)
-  Kit.textRight("small", ("%d caught  |  %d shiny"):format(count, shinyCount), x + w, y + 2 * m.s, PAL.muted)
+  Kit.textRight("small", ("%d caught  |  %d shiny  |  %d Home"):format(count, shinyCount, Collection.homeCount()), x + w, y + 2 * m.s, PAL.muted)
   y = y + Kit.textHeight("button") + gap
 
   local importH = math.max(Kit.tapMin(), 28 * m.s)
