@@ -44,6 +44,30 @@ local function crc16(bytes, offset, length)
   return top * 256 + bot
 end
 
+local function p16(bytes, offset, value)
+  bytes[offset + 1] = value % 256
+  bytes[offset + 2] = math.floor(value / 256) % 256
+end
+
+local function replace(bytes, offset, value)
+  for i = 1, #value do bytes[offset + i] = value:byte(i) end
+end
+
+local function tableSlice(bytes, offset, length)
+  local out = {}
+  for i = 1, length do out[i] = string.char(bytes[offset + i]) end
+  return table.concat(out)
+end
+
+local function toHex(value)
+  return (value:gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
+end
+
+local function fromHex(value)
+  if type(value) ~= "string" or #value ~= Pokemon.SIZE * 2 or value:find("[^0-9a-fA-F]") then return nil end
+  return (value:gsub("%x%x", function(pair) return string.char(tonumber(pair, 16)) end))
+end
+
 local function validBlock(bytes, base, offset, size, footerSize)
   if base + offset + size > #bytes then return false end
   local expected = u16(bytes, base + offset + size - 2)
@@ -101,6 +125,7 @@ local function decodeSlot(bytes, offset, location, records, warnings)
     return
   end
   mon.generation = 4
+  mon.recordData, mon.recordFormat = toHex(packed), "pk136"
   mon.location = location
   records[#records + 1] = mon
 end
@@ -130,6 +155,98 @@ function Gen4Save.read(bytes, expected)
   }
 end
 
+function Gen4Save.write(bytes, changes, expected)
+  local selected, why = detect(bytes, expected)
+  if not selected then return nil, why end
+  if type(changes) ~= "table" then return nil, "Gen 4 save changes are missing." end
+  local output = { bytes:byte(1, #bytes) }
+  local layout = selected.layout
+  local partyOffset = selected.generalBase + layout.party
+  local partyCount = math.min(bytes:byte(partyOffset - 3) or 0, PARTY_SLOTS)
+  local removals = {}
+  for _, item in ipairs(changes.remove or {}) do removals[#removals + 1] = item end
+  table.sort(removals, function(a, b)
+    local la, lb = a.location or a, b.location or b
+    if la.kind == "party" and lb.kind == "party" then return (la.slot or 0) > (lb.slot or 0) end
+    return la.kind == "party" and lb.kind ~= "party"
+  end)
+  local partyChanged, storageChanged = false, false
+  for _, item in ipairs(removals) do
+    local loc = item.location or item
+    local raw = fromHex(item.recordData or item.record_data or "")
+    if not raw or not Pokemon.decode(raw) then return nil, "A selected Gen 4 Pokémon has invalid record data." end
+    if loc.kind == "box" and type(loc.box) == "number" and type(loc.slot) == "number"
+        and loc.box >= 1 and loc.box <= BOX_COUNT and loc.slot >= 1 and loc.slot <= BOX_SLOTS then
+      local offset = selected.storageBase + layout.storageStart + layout.boxBase
+        + ((loc.box - 1) * BOX_SLOTS + loc.slot - 1) * Pokemon.SIZE
+      if bytes:sub(offset + 1, offset + Pokemon.SIZE) ~= raw then
+        return nil, "That Pokémon changed in the Gen 4 save. Reload before moving it."
+      end
+      replace(output, offset, string.rep("\\0", Pokemon.SIZE))
+      storageChanged = true
+    elseif loc.kind == "party" and type(loc.slot) == "number"
+        and loc.slot >= 1 and loc.slot <= partyCount then
+      local offset = partyOffset + (loc.slot - 1) * PARTY_STRIDE
+      if bytes:sub(offset + 1, offset + Pokemon.SIZE) ~= raw then
+        return nil, "That party Pokémon changed in the Gen 4 save. Reload before moving it."
+      end
+      for slot = loc.slot - 1, partyCount - 2 do
+        local sourceOffset = partyOffset + (slot + 1) * PARTY_STRIDE
+        local targetOffset = partyOffset + slot * PARTY_STRIDE
+        replace(output, targetOffset, tableSlice(output, sourceOffset, PARTY_STRIDE))
+      end
+      replace(output, partyOffset + (partyCount - 1) * PARTY_STRIDE, string.rep("\\0", PARTY_STRIDE))
+      partyCount = partyCount - 1
+      output[partyOffset - 3] = partyCount
+      partyChanged = true
+    else
+      return nil, "Choose a valid Gen 4 PC or party location."
+    end
+  end
+  for _, item in ipairs(changes.insert or {}) do
+    local raw = fromHex(item.recordData or item.record_data or "")
+    if not raw or not Pokemon.decode(raw) then
+      return nil, "Only valid Gen 4/5 Pokémon records can be moved into this save."
+    end
+    local loc = item.location or {}
+    if loc.kind == "party" then return nil, "Move Pokémon into a PC box; party placement is not supported yet." end
+    local target = type(loc.box) == "number" and loc.box or nil
+    if target and (target < 1 or target > BOX_COUNT) then return nil, "Choose a valid Gen 4 box." end
+    local first = target and (target - 1) * BOX_SLOTS or 0
+    local last = target and first + BOX_SLOTS - 1 or BOX_COUNT * BOX_SLOTS - 1
+    local free
+    for slot = first, last do
+      local offset = selected.storageBase + layout.storageStart + layout.boxBase + slot * Pokemon.SIZE
+      if not Pokemon.decode(tableSlice(output, offset, Pokemon.SIZE)) then free = offset; break end
+    end
+    if not free then return nil, target and "The selected Gen 4 box is full." or "Gen 4 storage is full." end
+    replace(output, free, raw)
+    storageChanged = true
+  end
+  if partyChanged then
+    local blockOffset = selected.generalBase
+    local bodyLength = layout.general - layout.footer
+    local chunks = {}
+    for i = 1, #output, 4096 do chunks[#chunks + 1] = string.char(unpack(output, i, math.min(i + 4095, #output))) end
+    local out = table.concat(chunks)
+    p16(output, blockOffset + layout.general - 2, crc16(out, blockOffset, bodyLength))
+  end
+  if storageChanged then
+    local blockOffset = selected.storageBase + layout.storageStart
+    local bodyLength = layout.storage - layout.footer
+    local chunks = {}
+    for i = 1, #output, 4096 do chunks[#chunks + 1] = string.char(unpack(output, i, math.min(i + 4095, #output))) end
+    local out = table.concat(chunks)
+    p16(output, blockOffset + layout.storage - 2, crc16(out, blockOffset, bodyLength))
+  end
+  local chunks = {}
+  for i = 1, #output, 4096 do chunks[#chunks + 1] = string.char(unpack(output, i, math.min(i + 4095, #output))) end
+  local result = table.concat(chunks)
+  local verified, verifyWhy = Gen4Save.read(result, expected)
+  if not verified then return nil, "The staged Gen 4 save failed verification: " .. tostring(verifyWhy) end
+  return result
+end
+
 function Gen4Save.adapter(id, title, expected)
   return {
     id = id, title = title,
@@ -137,6 +254,7 @@ function Gen4Save.adapter(id, title, expected)
       return detect(bytes, expected) and 1 or false
     end,
     read = function(bytes) return Gen4Save.read(bytes, expected) end,
+    write = function(bytes, changes) return Gen4Save.write(bytes, changes, expected) end,
   }
 end
 
