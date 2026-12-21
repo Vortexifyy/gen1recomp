@@ -33,9 +33,11 @@ local function u32(s, o)
 end
 local function p16(n) return string.char(n % 256, math.floor(n / 256) % 256) end
 local function p32(n)
+  if n < 0 then n = n + 4294967296 end
   return string.char(n % 256, math.floor(n / 256) % 256,
     math.floor(n / 65536) % 256, math.floor(n / 16777216) % 256)
 end
+local function unsigned(n) return n < 0 and n + 4294967296 or n end
 local function xorshift(seed)
   local state = bit.tobit(seed)
   local v = seed
@@ -86,7 +88,7 @@ end
 
 local TYPE_SIZE = {[3]=1,[8]=1,[9]=2,[10]=4,[11]=8,[12]=1,[13]=2,[14]=4,[15]=8,[16]=4,[17]=8}
 local function readBlocks(payload)
-  local blocks, offset = {}, 1
+  local blocks, offset = {_order = {}}, 1
   while offset <= #payload do
     if offset + 4 > #payload then return nil, "Sword save block table is truncated." end
     local key = u32(payload, offset - 1); offset = offset + 4
@@ -97,7 +99,7 @@ local function readBlocks(payload)
       data = ""
     elseif kind == 4 or kind == 5 then
       if offset + 3 > #payload then return nil, "Sword save block header is truncated." end
-      size = bit.bxor(u32(payload, offset - 1), nextByte()+nextByte()*256+nextByte()*65536+nextByte()*16777216)
+      size = unsigned(bit.bxor(u32(payload, offset - 1), nextByte()+nextByte()*256+nextByte()*65536+nextByte()*16777216))
       offset = offset + 4
       if kind == 5 then
         sub = bit.bxor(payload:byte(offset), nextByte()); offset = offset + 1
@@ -116,6 +118,7 @@ local function readBlocks(payload)
     end
     if blocks[key] then return nil, "Sword save contains a duplicate block key." end
     blocks[key] = {key=key, kind=kind, sub=sub, data=data}
+    blocks._order[#blocks._order+1] = key
   end
   return blocks
 end
@@ -130,11 +133,11 @@ local function serializeBlock(block)
   local nextByte = xorshift(key)
   local out = {p32(key), string.char(bit.bxor(kind, nextByte()))}
   if kind == 4 then
-    out[#out+1] = p32(bit.bxor(#data, nextByte()+nextByte()*256+nextByte()*65536+nextByte()*16777216))
+    out[#out+1] = p32(unsigned(bit.bxor(#data, nextByte()+nextByte()*256+nextByte()*65536+nextByte()*16777216)))
   elseif kind == 5 then
     local unit = TYPE_SIZE[block.sub]
     if not unit then return nil, "Unsupported Sword array type." end
-    out[#out+1] = p32(bit.bxor(#data / unit, nextByte()+nextByte()*256+nextByte()*65536+nextByte()*16777216))
+    out[#out+1] = p32(unsigned(bit.bxor(#data / unit, nextByte()+nextByte()*256+nextByte()*65536+nextByte()*16777216)))
     out[#out+1] = string.char(bit.bxor(block.sub, nextByte()))
   elseif kind ~= 1 and kind ~= 2 and kind ~= 3 and not TYPE_SIZE[kind] then
     return nil, "Unsupported Sword block type."
@@ -187,7 +190,7 @@ local function decodeRecord(raw)
   local sid=bytes[15]+bytes[16]*256
   local pid=bytes[0x1D]+bytes[0x1E]*256+bytes[0x1F]*65536+bytes[0x20]*16777216
   local level=bytes[0x149]
-  return {species=species, shiny=(bit.bxor(tid,sid,bit.band(pid,0xFFFF),bit.rshift(pid,16))<16), level=level}
+  return {species=species, shiny=(unsigned(bit.bxor(tid,sid,bit.band(pid,0xFFFF),bit.rshift(pid,16)))<16), level=level}
 end
 local function fromHex(s)
   if type(s) ~= "string" or #s ~= SLOT_SIZE*2 or s:find("[^0-9a-fA-F]") then return nil end
@@ -303,10 +306,6 @@ function Gen8Save.write(bytes, changes)
   end
   box.data,party.data=changedBox,changedParty
   local serialized={}
-  for _,block in pairs(blocks) do serialized[#serialized+1]=block end
-  -- Preserve the original block order by rebuilding from the input's key order.
-  -- readBlocks records that order in blocks._order (set below).
-  serialized={}
   for _,key in ipairs(blocks._order or {}) do
     local part, err=serializeBlock(blocks[key])
     if not part then return nil,err end
