@@ -245,7 +245,7 @@ local function rowsForPC(s)
   if s.query == "" then
     local source = s.sources[s.sourceIndex]
     local generation = source and (source.generation or GameVersion.generation(source.version))
-    local capacity = s.pcBox == 0 and 6 or source and (generation == 3 or source.external and generation == 6) and 30 or 20
+    local capacity = s.pcBox == 0 and 6 or source and (generation == 3 or source.external) and 30 or 20
     for i = 1, capacity do
       local ref = { where = s.pcBox == 0 and "party" or "box", box = s.pcBox, index = i }
       ref.key = Records.key(ref)
