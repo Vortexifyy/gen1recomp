@@ -75,7 +75,7 @@ function Store.validate(state)
           or not archivesValid(entry) then
         return nil, "A stored Pokémon record is invalid."
       end
-      if external and (type(entry.externalKey) ~= "string" or #entry.externalKey > 1024) then
+      if external and (type(entry.externalKey) ~= "string" or #entry.externalKey > 4096) then
         return nil, "An external Pokémon is missing its source key."
       end
       ids[entry.id] = true
