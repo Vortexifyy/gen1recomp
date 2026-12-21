@@ -67,7 +67,7 @@ local function xorString(s, nextByte)
 end
 local function cryptOuter(payload)
   local out = {}
-  for i = 1, #payload do out[i] = string.char(bit.bxor(payload:byte(i), PAD[((i - 1) % 127) + 1])) end
+  for i = 1, #payload do out[i] = string.char(bit.bxor(payload:byte(i), PAD:byte(((i - 1) % 127) + 1))) end
   return table.concat(out)
 end
 local function hash(data)
