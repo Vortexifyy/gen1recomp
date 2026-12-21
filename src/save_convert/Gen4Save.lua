@@ -50,9 +50,8 @@ local function validBlock(bytes, base, offset, size, footerSize)
 end
 
 local function newer(bytes, left, right, offset, size)
-  local a, b = base and 0 or 0, 0
-  a = u32(bytes, left + offset + size - 0x14)
-  b = u32(bytes, right + offset + size - 0x14)
+  local a = u32(bytes, left + offset + size - 0x14)
+  local b = u32(bytes, right + offset + size - 0x14)
   if a == 0xFFFFFFFF and b ~= 0xFFFFFFFE then return right end
   if b == 0xFFFFFFFF and a ~= 0xFFFFFFFE then return left end
   if a > b then return left end
