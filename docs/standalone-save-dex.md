@@ -63,12 +63,15 @@ destination-adapter contract. It preserves source records unchanged; destination
 adapters must explicitly approve and convert a record before a save writer can
 commit it. This is the shared handoff for ORAS and future Switch formats.
 
-The visible Box store now accepts generation-neutral external records. The Boxes
-tab lists imported external save files in its save picker, browses their party and
-box locations, and copies selected records into the selected Home Box. External
-records display their source title and retain the complete serialized record.
-Outbound writes to ORAS/Switch saves are not implemented; source save files remain
-unchanged until destination writers are added and round-trip verified.
+The visible Box store accepts generation-neutral external records. The Boxes tab
+lists imported external save files, browses party and box locations, and moves
+selected Sword/Shield records into a Home Box by writing a verified updated raw
+`main` save and removing the source slots. Moving a compatible PK8 record back to
+Sword/Shield writes and verifies the save before removing its Home copy. The
+writer keeps a `.g1r.bak` backup beside the save and validates the updated save
+hash and block structure before completing. Other scanned saves remain read-only
+or copy-only until their title-specific writers are implemented. Cross-generation
+conversion is not part of this Sword/Shield path.
 
 
-Sword/Shield read-only scanning is included in `scan_external.py` for the raw Switch `main` save format. It validates the save hash and block table, reads PK8 box and party records, and exports serialized records as `pk8` entries for the same Boxes import workflow. Folder scans also recognize an extensionless file named `main`. Sword/Shield save writing is not implemented.
+Sword/Shield read-only scanning is included in `scan_external.py` for the raw Switch `main` save format. It validates the save hash and block table, reads PK8 box and party records, and exports serialized records as `pk8` entries for the same Boxes import workflow. Folder scans also recognize an extensionless file named `main`. Sword/Shield writes are available only for valid same-generation PK8 records; transfers preserve the original serialized Pokémon record.
