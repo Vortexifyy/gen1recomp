@@ -217,6 +217,13 @@ function Service:depositExternal(records, box)
       local slot = Store.free(nextState, box)
       if not slot then return nil, "That Box does not have room for all selected Pokémon." end
       local name = ("Species #%03d"):format(safe.species)
+      local localDex = Catalog.get("sapphire")
+      for internal, national in pairs(localDex.national and localDex.national.toNational or {}) do
+        if tonumber(national) == safe.species and localDex.names and localDex.names[tonumber(internal)] then
+          name = tostring(localDex.names[tonumber(internal)])
+          break
+        end
+      end
       local display = {
         name = name, species = name, national = safe.species, level = 0,
         types = "", moves = "", item = "", shiny = safe.isShiny, egg = false,
