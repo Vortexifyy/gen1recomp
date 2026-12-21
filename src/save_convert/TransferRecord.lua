@@ -24,10 +24,20 @@ function TransferRecord.fromIndexed(record)
       or type(origin.savePath) ~= "string" or type(origin.location) ~= "table" then
     return nil, "The Pokémon's source details are incomplete."
   end
+  if mon.level ~= nil and (type(mon.level) ~= "number" or mon.level < 1
+      or mon.level > 100 or mon.level ~= math.floor(mon.level)) then
+    return nil, "The Pokémon level is invalid."
+  end
+  if mon.nickname ~= nil and (type(mon.nickname) ~= "string" or #mon.nickname > 64
+      or mon.nickname:find("%c")) then
+    return nil, "The Pokémon nickname is invalid."
+  end
   return {
     format = TransferRecord.FORMAT,
     species = mon.species,
     isShiny = mon.isShiny,
+    level = mon.level,
+    nickname = mon.nickname,
     recordFormat = mon.recordFormat,
     recordData = mon.recordData:lower(),
     origin = {
@@ -53,6 +63,7 @@ function TransferRecord.validate(record)
   local copy, why = TransferRecord.fromIndexed({
     mon = {
       species = record.species, isShiny = record.isShiny,
+      level = record.level, nickname = record.nickname,
       recordFormat = record.recordFormat, recordData = record.recordData,
     },
     origin = record.origin,
