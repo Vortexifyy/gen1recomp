@@ -288,6 +288,11 @@ local function panel(x, y, w, h, accent)
 end
 
 local function art(entry, x, y, size, small, s)
+  if entry.external then
+    Kit.textCenterBold("micro", ("#%03d"):format(tonumber(entry.display.national) or 0),
+      x, y + (size - Kit.textHeight("micro")) / 2, size, entry.display.shiny and PAL.yellow or PAL.heading)
+    return
+  end
   local image, version = Catalog.art(entry)
   if not image then
     Kit.textCenterBold("small", "?", x, y + (size - Kit.textHeight("small")) / 2, size, PAL.muted)
@@ -339,7 +344,9 @@ local function selectEntry(s, kind, row)
     selection = kind == "pc" and s.selectedPC or s.selectedBox
   end
   if selection[key] then selection[key] = nil
-  elseif kind == "pc" then selection[key] = { where = row.where, box = row.box, index = row.index }
+  elseif kind == "pc" then selection[key] = {
+    where = row.where, box = row.box, index = row.index, key = row.key,
+  }
   else selection[key] = { box = row.box, slot = row.slot } end
   inspectEntry(s, kind, row)
 end
@@ -506,11 +513,12 @@ local function detail(imp, s, x, y, w, m, compact, inspectOnly)
   ty = ty + Kit.textWrapped("micro", item, tx, ty, tw, PAL.text, 2) + gap
   if nickname then ty = ty + Kit.textWrapped("micro", nickname, tx, ty, tw, PAL.heading, 2) + gap end
   if not compact then
-    local origin = GameVersion.info(entry.version).label
+    local origin = entry.external and (entry.sourceTitle or "External save")
+      or GameVersion.info(entry.version).label
     Kit.text("micro", origin .. (entry.display.egg and " · Egg" or entry.display.shiny and " · Shiny" or ""), tx, ty, PAL.muted)
   end
   local by = y + h - Kit.tapMin() - pad
-  if not inspectOnly then button(imp, compact and tx or x + pad, by, compact and tw or w - 2 * pad, Kit.tapMin(),
+  if not inspectOnly and not entry.external then button(imp, compact and tx or x + pad, by, compact and tw or w - 2 * pad, Kit.tapMin(),
     "summary", "Summary", function() openSummary(s, imp) end) end
   return h
 end
@@ -734,7 +742,7 @@ local function controls(imp, s, x, y, w, m, gridW)
     options[#options + 1] = { id = "cancel", label = "Cancel", icon = "x" }
     UI.open(imp, #illegal == 1 and "Repair illegal Pokémon?" or ("Repair %d illegal Pokémon?"):format(#illegal),
       options, nil, function(id) if id == "repair" then transfer(true) end end)
-  end, true, n == 0 or not source or kind == "box" and s.pcBox == 0)
+  end, true, n == 0 or not source or kind == "box" and (s.pcBox == 0 or source.external))
   button(imp, x + primaryW + gap, y, 86 * m.s, h, "multi", "Multi",
     function() s.multi = s.multi == false end, s.multi ~= false)
   local bx = x + primaryW + multiW + 2 * gap
