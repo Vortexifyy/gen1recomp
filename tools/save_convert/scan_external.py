@@ -157,7 +157,7 @@ def read_gen4(data: bytes, expected: str | None):
             if mon:
                 records.append((mon, f"Box {box + 1}, slot {slot + 1}"))
     party_offset = general + layout["party"]
-    count = min(data[party_offset - 3], 6)
+    count = min(data[party_offset - 4], 6)
     for slot in range(count):
         start = party_offset + slot * 236
         mon = decode_pk(data[start:start + PK_SIZE])
