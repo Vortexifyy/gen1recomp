@@ -188,39 +188,48 @@ function Service:deposit(source, refs, box, expectedBody, repair)
   return self:commit(nextState, source, body, nextSave)
 end
 
-function Service:depositExternal(record, box)
+function Service:depositExternal(records, box)
   local TransferRecord = require("src.save_convert.TransferRecord")
-  local safe, why = TransferRecord.validate(record)
-  if not safe then return nil, why end
+  if type(records) ~= "table" then return nil, "Choose Pokémon to copy into Home." end
+  if records.format then records = { records } end
+  if #records == 0 then return nil, "Choose Pokémon to copy into Home." end
   if type(box) ~= "number" or box ~= math.floor(box) or box < 1 or box > Store.BOXES then
     return nil, "Choose a valid Home Box."
   end
-  local origin, location = safe.origin, safe.origin.location
-  local externalKey = table.concat({
-    tostring(origin.savePath or ""), tostring(location.kind or ""),
-    tostring(location.box or 0), tostring(location.slot or 0),
-    safe.recordFormat, safe.recordData,
-  }, "|")
-  local nextState = Store.copy(self.state)
-  for _, storedBox in ipairs(nextState.boxes) do
-    for _, entry in pairs(storedBox.mons) do
-      if entry.external and entry.externalKey == externalKey then return true end
+  local nextState, added = Store.copy(self.state), 0
+  for _, record in ipairs(records) do
+    local safe, why = TransferRecord.validate(record)
+    if not safe then return nil, why end
+    local origin, location = safe.origin, safe.origin.location
+    local externalKey = table.concat({
+      tostring(origin.savePath or ""), tostring(location.kind or ""),
+      tostring(location.box or 0), tostring(location.slot or 0),
+      safe.recordFormat, safe.recordData,
+    }, "|")
+    local exists = false
+    for _, storedBox in ipairs(nextState.boxes) do
+      for _, entry in pairs(storedBox.mons) do
+        if entry.external and entry.externalKey == externalKey then exists = true; break end
+      end
+      if exists then break end
+    end
+    if not exists then
+      local slot = Store.free(nextState, box)
+      if not slot then return nil, "That Box does not have room for all selected Pokémon." end
+      local name = ("Species #%03d"):format(safe.species)
+      local display = {
+        name = name, species = name, national = safe.species, level = 0,
+        types = "", moves = "", item = "", shiny = safe.isShiny, egg = false,
+      }
+      nextState.boxes[box].mons[slot] = {
+        id = nextState.nextId, version = "external", generation = origin.generation,
+        external = true, externalKey = externalKey, mon = safe, display = display,
+        sourceTitle = origin.title,
+      }
+      nextState.nextId, added = nextState.nextId + 1, added + 1
     end
   end
-  local slot = Store.free(nextState, box)
-  if not slot then return nil, "That Box does not have room." end
-  local species = safe.species
-  local name = ("Species #%03d"):format(species)
-  local display = {
-    name = name, species = name, national = species, level = 0,
-    types = "", moves = "", item = "", shiny = safe.isShiny, egg = false,
-  }
-  nextState.boxes[box].mons[slot] = {
-    id = nextState.nextId, version = "external", generation = origin.generation,
-    external = true, externalKey = externalKey, mon = safe, display = display,
-    sourceTitle = origin.title,
-  }
-  nextState.nextId = nextState.nextId + 1
+  if added == 0 then return true end
   nextState.revision = nextState.revision + 1
   return self:commit(nextState, nil, nil, nil)
 end
