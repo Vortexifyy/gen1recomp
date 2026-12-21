@@ -108,7 +108,7 @@ function BoxPanel.refresh(imp)
   end
   local current = s.sources[s.sourceIndex]
   local total = current and current.external
-    and (current.generation == 4 and 18 or current.generation == 5 and 24 or 31)
+    and (current.generation == 4 and 18 or current.generation == 5 and 24 or current.generation == 8 and 32 or 31)
     or current and GameVersion.generation(current.version) == 1 and 12 or 14
   if type(s.pcBox) ~= "number" or s.pcBox < 0 or s.pcBox > total then s.pcBox = 1 end
   imp._boxState = s
@@ -646,7 +646,7 @@ local function changeBox(imp, s, delta)
   if s.view == "pc" then
     local source = s.sources[s.sourceIndex]
     local total = source and source.external
-      and (source.generation == 4 and 18 or source.generation == 5 and 24 or 31)
+      and (source.generation == 4 and 18 or source.generation == 5 and 24 or source.generation == 8 and 32 or 31)
       or source and GameVersion.generation(source.version) == 1 and 12 or 14
     UI.change(imp, s, "pcBox", (s.pcBox + delta) % (total + 1), delta); s.pagePC = 1
   else
@@ -888,6 +888,42 @@ local function drawBody(imp, s, x, y, w, _, m)
     UI.change(imp, s, "toolsPage", "Filters")
   end, { icon = "list-filter" })
   local actionOptions = {
+    { label = "Load scanned save inventory", icon = "folder-open", action = function()
+      local remembered = require("src.import.PokedexCollection").lastInventoryPath()
+      require("src.import.BoxPrompt").open(imp, "Scan inventory JSON path",
+        remembered, 512, function(path)
+          path = (path or ""):gsub("^%s+", ""):gsub("%s+$", "")
+          if path == "" then return end
+          local file, openError = require("src.core.SaveData").openNative(path, "rb")
+          if not file then
+            s.notice, s.noticeKind = "Could not open that inventory file: " .. tostring(openError), "error"
+            return
+          end
+          local size = file:seek("end")
+          if not size or size > 4 * 1024 * 1024 then
+            file:close()
+            s.notice, s.noticeKind = "The inventory file is empty or larger than 4 MB.", "error"
+            return
+          end
+          file:seek("set", 0)
+          local body = file:read("*a")
+          file:close()
+          local inventory, decodeError = require("src.link.Json").decode(body, 4 * 1024 * 1024)
+          if type(inventory) ~= "table" then
+            s.notice, s.noticeKind = "Could not read the scanner JSON: " .. tostring(decodeError), "error"
+            return
+          end
+          local ok, countOrError = require("src.import.PokedexCollection").importInventory(inventory, path)
+          if not ok then
+            s.notice, s.noticeKind = tostring(countOrError), "error"
+            return
+          end
+          BoxPanel.refresh(imp)
+          local refreshed = imp._boxState
+          if refreshed then refreshed.notice, refreshed.noticeKind =
+            ("Loaded %d scanned Pokémon into the save picker."):format(countOrError), "ok" end
+        end)
+    end },
     { label = "Rename this Box", icon = "pencil", action = function()
       require("src.import.BoxPrompt").open(imp, "Box name", s.service.state.boxes[s.box].name, 32,
         function(value) perform(imp, function() return s.service:rename(s.box, value) end, "Box renamed.") end)
