@@ -603,7 +603,7 @@ function Kit.keypressed(key)
       if ctrl or meta then
         local ok, clipboard = pcall(love.system.getClipboardText)
         if ok and type(clipboard) == "string" and clipboard ~= "" then
-          edits[#edits + 1] = clipboard:gsub("[\\r\\n]", "")
+          edits[#edits + 1] = clipboard:gsub("[\r\n]", "")
         end
         return true
       end
