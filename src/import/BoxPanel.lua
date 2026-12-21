@@ -206,7 +206,9 @@ local function perform(imp, operation, text)
   readPC(s)
   if imp.savesChanged then
     local source = s.sources[s.sourceIndex]
-    if source then imp:savesChanged(source.cartId and "cart_" .. tostring(source.cartId) or source.version) end
+    if source and not source.external then
+      imp:savesChanged(source.cartId and "cart_" .. tostring(source.cartId) or source.version)
+    end
   end
   return true
 end
@@ -813,7 +815,7 @@ local function drawBody(imp, s, x, y, w, _, m)
   local sourceW = inlineTools and (w - gap) * .58 or w
   local headerH = inlineTools and math.max(m.btnH, rowH) or rowH
   local options = {}; for i, save in ipairs(s.sources) do options[i] = { id = i, label = save.label, icon = "gamepad-2" } end
-  UI.dropdown(imp, x, y, sourceW - headerH - gap, headerH, "choose-save", source and "Game: " .. source.label or "Choose a game",
+  UI.dropdown(imp, x, y, sourceW - headerH - gap, headerH, "choose-save", source and "Save: " .. source.label or "Choose a save",
     options, s.sourceIndex, function(index)
       if index == s.sourceIndex then return end
       UI.change(imp, s, "sourceIndex", index)
