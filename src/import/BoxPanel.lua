@@ -244,7 +244,8 @@ local function rowsForPC(s)
   end
   if s.query == "" then
     local source = s.sources[s.sourceIndex]
-    local capacity = s.pcBox == 0 and 6 or source and GameVersion.generation(source.version) == 3 and 30 or 20
+    local generation = source and (source.generation or GameVersion.generation(source.version))
+    local capacity = s.pcBox == 0 and 6 or source and (generation == 3 or source.external and generation == 6) and 30 or 20
     for i = 1, capacity do
       local ref = { where = s.pcBox == 0 and "party" or "box", box = s.pcBox, index = i }
       ref.key = Records.key(ref)
@@ -575,7 +576,9 @@ end
 local function changeBox(imp, s, delta)
   if s.view == "pc" then
     local source = s.sources[s.sourceIndex]
-    local total = source and GameVersion.generation(source.version) == 1 and 12 or 14
+    local total = source and source.external
+      and (source.generation == 4 and 18 or source.generation == 5 and 24 or 31)
+      or source and GameVersion.generation(source.version) == 1 and 12 or 14
     UI.change(imp, s, "pcBox", (s.pcBox + delta) % (total + 1), delta); s.pagePC = 1
   else
     UI.change(imp, s, "box", (s.box - 1 + delta) % Store.BOXES + 1, delta); s.pageBox, s.railFirst = 1, nil
@@ -596,12 +599,16 @@ local function thumbnail(imp, s, x, y, w, h, m, kind, box)
   })
   if active then Theme.strokeRounded(x + 1, y + 1, w - 2, h - 2, accent, 1, 3, 8) end
   local source = s.sources[s.sourceIndex]
-  local label = kind == "pc" and (source and GameVersion.info(source.version).label .. " PC" or "Game PC") or s.service.state.boxes[box].name
+  local label = kind == "pc"
+    and (source and (source.external and source.title or GameVersion.info(source.version).label) .. " PC" or "Game PC")
+    or s.service.state.boxes[box].name
   Kit.textCenterBold("micro", Kit.ellipsize("micro", label, w - 10), x + 5, y + 5 * m.s, w - 10, active and accent or PAL.heading)
   local entries, occupied, capacity = {}, 0, Store.SLOTS
   if kind == "pc" then
-    capacity = s.pcBox == 0 and 6 or s.sources[s.sourceIndex]
-      and GameVersion.generation(s.sources[s.sourceIndex].version) == 3 and 30 or 20
+    local source = s.sources[s.sourceIndex]
+    local generation = source and (source.generation or GameVersion.generation(source.version))
+    capacity = s.pcBox == 0 and 6 or source
+      and (generation == 3 or source.external and generation == 6) and 30 or 20
     for _, row in ipairs(s.pcRows) do
       if (s.pcBox == 0 and row.where == "party") or row.where == "box" and row.box == s.pcBox then
         entries[row.index] = row.entry; occupied = occupied + 1
@@ -655,7 +662,9 @@ local function locations(s, pc, party)
   local options = {}
   if pc then
     local source = s.sources[s.sourceIndex]
-    local total = source and GameVersion.generation(source.version) == 1 and 12 or 14
+    local total = source and source.external
+      and (source.generation == 4 and 18 or source.generation == 5 and 24 or 31)
+      or source and GameVersion.generation(source.version) == 1 and 12 or 14
     if party then options[#options + 1] = { id = 0, label = "Party", icon = "users" } end
     for b = 1, total do options[#options + 1] = { id = b, label = "PC box " .. b, icon = "monitor" } end
   else
@@ -675,13 +684,15 @@ local function controls(imp, s, x, y, w, m, gridW)
   local top = y
   local target = kind == "pc" and s.service.state.boxes[s.box].name
     or (s.pcBox == 0 and "Choose a PC box" or "PC box " .. s.pcBox)
-  local game = source and GameVersion.info(source.version).label or "game"
+  local game = source and (source.external and source.title or GameVersion.info(source.version).label) or "game"
   UI.dropdown(imp, x, y, w, h, "transfer-target", "To: " .. (kind == "box" and game .. " · " or "") .. target,
     locations(s, kind == "box", false), kind == "pc" and s.box or s.pcBox, function(value)
       if kind == "pc" then s.box, s.railFirst = value, nil else s.pcBox = value end
     end, kind == "pc" and "package" or "monitor")
   y = y + h + gap
-  local label = kind == "pc" and ("Store %d in Box"):format(n) or ("Send %d to game"):format(n)
+  local label = kind == "pc"
+    and ((source and source.external and "Copy %d to Box" or "Store %d in Box"):format(n))
+    or ("Send %d to game"):format(n)
   local compact = w < 560 * m.s
   local multiW, selectW = 86 * m.s, 145 * m.s
   local primaryW = compact and w - multiW - gap or w - multiW - selectW - h - 3 * gap
@@ -689,11 +700,27 @@ local function controls(imp, s, x, y, w, m, gridW)
     local refs = selected(selection)
     local function transfer(repair)
       perform(imp, function()
+        if kind == "pc" and source and source.external then
+          local dex = require("src.save_convert.ExternalDex").load(s.service.fs)
+          local indexed = dex and dex.sources[source.externalId]
+          if not indexed then return nil, "That scanned save is no longer indexed." end
+          for _, ref in ipairs(refs) do
+            local record = indexed.records[ref.key]
+            if not record then return nil, "A selected save Pokémon is missing." end
+            local envelope, why = require("src.save_convert.TransferRecord").fromIndexed(record)
+            if not envelope then return nil, why end
+            local ok, err = s.service:depositExternal(envelope, s.box)
+            if not ok then return nil, err end
+          end
+          return true
+        end
         if kind == "pc" then return s.service:deposit(source, refs, s.box, s.pcBody, repair) end
         return s.service:withdraw(source, refs, s.pcBox, repair)
-      end, repair and (kind == "pc" and "Pokémon repaired and deposited." or "Pokémon repaired and withdrawn.")
-        or (kind == "pc" and "Pokémon deposited." or "Pokémon withdrawn."))
+      end, source and source.external and "Copied Pokémon into Home Box."
+        or (repair and (kind == "pc" and "Pokémon repaired and deposited." or "Pokémon repaired and withdrawn.")
+        or (kind == "pc" and "Pokémon deposited." or "Pokémon withdrawn.")))
     end
+    if source and source.external and kind == "pc" then return transfer(false) end
     local illegal = s.service:audit(source, refs, kind)
     if #illegal == 0 then return transfer(false) end
     local options = {}
