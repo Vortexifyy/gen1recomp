@@ -103,6 +103,54 @@ function ExternalDex.sync(state, save)
   return nextState
 end
 
+function ExternalDex.syncInventory(state, inventory)
+  if type(inventory) ~= "table" or type(inventory.saves) ~= "table" then
+    return nil, "The scan inventory does not contain a saves list."
+  end
+  local nextState = state
+  for _, scanned in ipairs(inventory.saves) do
+    if type(scanned) ~= "table" or type(scanned.pokemon) ~= "table"
+        or not validText(scanned.source_save, 512) or not validText(scanned.source_game, 128)
+        or type(scanned.generation) ~= "number" then
+      return nil, "A scanned save is missing its game, path, or Pokémon list."
+    end
+    local records = {}
+    for _, pokemon in ipairs(scanned.pokemon) do
+      if type(pokemon) ~= "table" or type(pokemon.species) ~= "number"
+          or type(pokemon.is_shiny) ~= "boolean" or type(pokemon.location) ~= "string" then
+        return nil, "A scanned Pokémon is missing species, shiny status, or location."
+      end
+      local box, boxSlot = pokemon.location:match("^Box (%d+), slot (%d+)$")
+      local partySlot = pokemon.location:match("^Party slot (%d+)$")
+      local location
+      if box and boxSlot then
+        location = { kind = "box", box = tonumber(box), slot = tonumber(boxSlot), label = pokemon.location }
+      elseif partySlot then
+        location = { kind = "party", slot = tonumber(partySlot), label = pokemon.location }
+      else
+        return nil, "A scanned Pokémon has an unknown box or party location."
+      end
+      records[#records + 1] = {
+        species = pokemon.species,
+        isShiny = pokemon.is_shiny,
+        location = location,
+      }
+    end
+    local updated, why = ExternalDex.sync(nextState, {
+      source = {
+        savePath = scanned.source_save,
+        title = scanned.source_game,
+        generation = scanned.generation,
+        adapter = "scan-json",
+      },
+      records = records,
+    })
+    if not updated then return nil, why end
+    nextState = updated
+  end
+  return nextState
+end
+
 function ExternalDex.removeSource(state, id)
   local valid, why = ExternalDex.validate(state)
   if not valid then return nil, why end
