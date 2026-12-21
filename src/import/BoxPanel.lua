@@ -712,15 +712,15 @@ local function controls(imp, s, x, y, w, m, gridW)
           local dex = require("src.save_convert.ExternalDex").load(s.service.fs)
           local indexed = dex and dex.sources[source.externalId]
           if not indexed then return nil, "That scanned save is no longer indexed." end
+          local envelopes = {}
           for _, ref in ipairs(refs) do
             local record = indexed.records[ref.key]
             if not record then return nil, "A selected save Pokémon is missing." end
             local envelope, why = require("src.save_convert.TransferRecord").fromIndexed(record)
             if not envelope then return nil, why end
-            local ok, err = s.service:depositExternal(envelope, s.box)
-            if not ok then return nil, err end
+            envelopes[#envelopes + 1] = envelope
           end
-          return true
+          return s.service:depositExternal(envelopes, s.box)
         end
         if kind == "pc" then return s.service:deposit(source, refs, s.box, s.pcBody, repair) end
         return s.service:withdraw(source, refs, s.pcBox, repair)
