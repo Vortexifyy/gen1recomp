@@ -56,6 +56,30 @@ local function toString(bytes)
   return table.concat(chunks)
 end
 
+local function p16(bytes, offset, value)
+  bytes[offset + 1] = value % 256
+  bytes[offset + 2] = math.floor(value / 256) % 256
+end
+
+local function replace(bytes, offset, value)
+  for i = 1, #value do bytes[offset + i] = value:byte(i) end
+end
+
+local function tableSlice(bytes, offset, length)
+  local out = {}
+  for i = 1, length do out[i] = string.char(bytes[offset + i]) end
+  return table.concat(out)
+end
+
+local function toHex(value)
+  return (value:gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
+end
+
+local function fromHex(value)
+  if type(value) ~= "string" or #value ~= 232 * 2 or value:find("[^0-9a-fA-F]") then return nil end
+  return (value:gsub("%x%x", function(pair) return string.char(tonumber(pair, 16)) end))
+end
+
 local function checksum(bytes)
   local sum = 0
   for offset = 8, 230, 2 do sum = (sum + u16(bytes, offset)) % 65536 end
@@ -154,6 +178,88 @@ function Gen6Save.read(bytes)
   }
 end
 
+function Gen6Save.write(bytes, changes)
+  local valid, why = Gen6Save.read(bytes)
+  if not valid then return nil, why end
+  if type(changes) ~= "table" then return nil, "ORAS save changes are missing." end
+  local boxData = { bytes:byte(1, #bytes) }
+  local partyData = { bytes:byte(1, #bytes) }
+  local partyCountOffset = PARTY_BASE + PARTY_SIZE * PARTY_STRIDE
+  local partyCount = math.min(bytes:byte(partyCountOffset + 1) or 0, PARTY_SIZE)
+  local removals = {}
+  for _, item in ipairs(changes.remove or {}) do removals[#removals + 1] = item end
+  table.sort(removals, function(a, b)
+    local la, lb = a.location or a, b.location or b
+    if la.kind == "party" and lb.kind == "party" then return (la.slot or 0) > (lb.slot or 0) end
+    return la.kind == "party" and lb.kind ~= "party"
+  end)
+  for _, item in ipairs(removals) do
+    local loc = item.location or item
+    local raw = fromHex(item.recordData or item.record_data or "")
+    if not raw then return nil, "A selected ORAS Pokémon has invalid record data." end
+    if loc.kind == "box" and type(loc.box) == "number" and type(loc.slot) == "number"
+        and loc.box >= 1 and loc.box <= BOX_COUNT and loc.slot >= 1 and loc.slot <= BOX_SLOTS then
+      local offset = BOX_BASE + ((loc.box - 1) * BOX_SLOTS + loc.slot - 1) * 232
+      if bytes:sub(offset + 1, offset + 232) ~= raw then
+        return nil, "That Pokémon changed in the ORAS save. Reload before moving it."
+      end
+      replace(boxData, offset, string.rep("\\0", 232))
+    elseif loc.kind == "party" and type(loc.slot) == "number"
+        and loc.slot >= 1 and loc.slot <= partyCount then
+      local offset = PARTY_BASE + (loc.slot - 1) * PARTY_STRIDE
+      if bytes:sub(offset + 1, offset + 232) ~= raw then
+        return nil, "That party Pokémon changed in the ORAS save. Reload before moving it."
+      end
+      for slot = loc.slot - 1, partyCount - 2 do
+        local sourceOffset = PARTY_BASE + (slot + 1) * PARTY_STRIDE
+        local targetOffset = PARTY_BASE + slot * PARTY_STRIDE
+        replace(partyData, targetOffset, tableSlice(partyData, sourceOffset, PARTY_STRIDE))
+      end
+      local lastOffset = PARTY_BASE + (partyCount - 1) * PARTY_STRIDE
+      replace(partyData, lastOffset, string.rep("\\0", PARTY_STRIDE))
+      partyCount = partyCount - 1
+      partyData[partyCountOffset + 1] = partyCount
+    else
+      return nil, "Choose a valid ORAS PC or party location."
+    end
+  end
+  for _, item in ipairs(changes.insert or {}) do
+    local raw = fromHex(item.recordData or item.record_data or "")
+    if not raw or not decryptRecord(raw) then
+      return nil, "Only valid Gen 6 Pokémon records can be moved into ORAS."
+    end
+    local loc = item.location or {}
+    if loc.kind == "party" then
+      return nil, "Move Pokémon into an ORAS PC box; party placement is not supported yet."
+    end
+    local target = type(loc.box) == "number" and loc.box or nil
+    if target and (target < 1 or target > BOX_COUNT) then return nil, "Choose a valid ORAS box." end
+    local first = target and ((target - 1) * BOX_SLOTS) or 0
+    local last = target and first + BOX_SLOTS - 1 or BOX_COUNT * BOX_SLOTS - 1
+    local free
+    for slot = first, last do
+      local offset = BOX_BASE + slot * 232
+      if not decryptRecord(tableSlice(boxData, offset, 232)) then free = offset; break end
+    end
+    if not free then return nil, target and "The selected ORAS box is full." or "ORAS storage is full." end
+    replace(boxData, free, raw)
+  end
+  local output = { bytes:byte(1, #bytes) }
+  for offset = BOX_BASE, BOX_BASE + BOX_COUNT * BOX_SLOTS * 232 - 1 do output[offset + 1] = boxData[offset + 1] end
+  for offset = PARTY_BASE, PARTY_BASE + PARTY_SIZE * PARTY_STRIDE do output[offset + 1] = partyData[offset + 1] end
+  local partyInfo = #bytes - 0x200 + 0x14 + 18 * 8
+  local boxInfo = #bytes - 0x200 + 0x14 + 56 * 8
+  local out = toString(output)
+  local partyCrc = crc16(out, PARTY_BASE, 0x61C)
+  local boxCrc = crc16(out, BOX_BASE, 0x34AD0)
+  p16(output, partyInfo + 6, partyCrc)
+  p16(output, boxInfo + 6, boxCrc)
+  out = toString(output)
+  local checked, checkWhy = Gen6Save.read(out)
+  if not checked then return nil, "The staged ORAS save failed verification: " .. tostring(checkWhy) end
+  return out
+end
+
 function Gen6Save.adapter(id, title)
   return {
     id = id, title = title,
@@ -161,6 +267,7 @@ function Gen6Save.adapter(id, title)
       return Gen6Save.read(bytes) and 1 or false
     end,
     read = Gen6Save.read,
+    write = Gen6Save.write,
   }
 end
 
