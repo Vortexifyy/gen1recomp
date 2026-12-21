@@ -21,6 +21,49 @@ local function isWritableExternal(source)
 end
 local function LV() return require("src.import.LauncherView") end
 
+local function externalRecordBytes(hex)
+  if type(hex) ~= "string" or #hex % 2 ~= 0 or hex:find("[^0-9a-fA-F]") then return nil end
+  return (hex:gsub("%x%x", function(pair) return string.char(tonumber(pair, 16)) end))
+end
+
+local function refreshHomeLevels(s)
+  if not s.service then return end
+  local nextState, changed = Store.copy(s.service.state), false
+  for _, box in ipairs(nextState.boxes or {}) do
+    for _, entry in pairs(box.mons or {}) do
+      local mon = entry.external and entry.mon
+      if mon and type(mon.recordData) == "string" then
+        local raw = externalRecordBytes(mon.recordData)
+        local decoded
+        if raw and mon.recordFormat == "pk136" then
+          local ok, value = pcall(require("src.save_convert.Gen45Pokemon").decode, raw)
+          if ok then decoded = value end
+        elseif raw and mon.recordFormat == "pk6" then
+          local ok, value = pcall(require("src.save_convert.Gen6Save").decodeRecord, raw)
+          if ok then decoded = value end
+        elseif raw and mon.recordFormat == "pk8" then
+          local ok, value = pcall(require("src.save_convert.Gen8Save").decodeRecord, raw)
+          if ok then decoded = value end
+        end
+        if decoded and type(decoded.level) == "number" and decoded.level >= 1 and decoded.level <= 100
+            and mon.level ~= decoded.level then
+          mon.level, mon.experience = decoded.level, decoded.experience
+          entry.display = entry.display or {}
+          entry.display.level = decoded.level
+          changed = true
+        end
+      end
+    end
+  end
+  if changed then
+    nextState.revision = nextState.revision + 1
+    local saved, why = s.service:commit(nextState, nil, nil, nil)
+    if not saved then
+      s.notice, s.noticeKind = "Could not save corrected Pokémon levels: " .. tostring(why), "error"
+    end
+  end
+end
+
 local function externalSpeciesName(species, s)
   local dexEntry = s and s.imp and s.imp._pokedexState
     and s.imp._pokedexState.byId and s.imp._pokedexState.byId[tonumber(species)]
@@ -166,6 +209,7 @@ function BoxPanel.refresh(imp)
     or current and GameVersion.generation(current.version) == 1 and 12 or 14
   if type(s.pcBox) ~= "number" or s.pcBox < 0 or s.pcBox > total then s.pcBox = 1 end
   imp._boxState = s
+  refreshHomeLevels(s)
   readPC(s)
   if service and previous.service and previous.service.body == service.body and previous.selectedBox then
     s.selectedBox = previous.selectedBox
