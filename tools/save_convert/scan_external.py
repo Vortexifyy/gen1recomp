@@ -440,7 +440,7 @@ def decode_pk8(data: bytes):
         return None
     pid, tid, sid = u32(plain, 0x1C), u16(plain, 0x0C), u16(plain, 0x0E)
     nickname_bytes = bytes(plain[0x58:0x72])
-    nickname = nickname_bytes.decode("utf-16le", errors="ignore").split("\\x00", 1)[0].strip()
+    nickname = nickname_bytes.decode("utf-16le", errors="ignore").split("\x00", 1)[0].strip()
     level = plain[0x148] if len(plain) > 0x148 else 0
     return {"species": species,
             "shiny": (tid ^ sid ^ (pid & 0xFFFF) ^ (pid >> 16)) < 16,
