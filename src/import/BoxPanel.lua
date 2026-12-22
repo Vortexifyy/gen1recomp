@@ -82,6 +82,43 @@ local function externalSpeciesName(species, s)
   return fallback
 end
 
+local function restoreExternalSourceFromInventory(s, source, index)
+  local ExternalDex = require("src.save_convert.ExternalDex")
+  local inventoryPath = require("src.import.PokedexCollection").lastInventoryPath()
+  if inventoryPath == "" then return index end
+  local file = require("src.core.SaveData").openNative(inventoryPath, "rb")
+  if not file then return index end
+  local size = file:seek("end")
+  if not size or size > 4 * 1024 * 1024 then file:close(); return index end
+  file:seek("set", 0)
+  local inventory = require("src.link.Json").decode(file:read("*a"), 4 * 1024 * 1024)
+  file:close()
+  if type(inventory) ~= "table" or type(inventory.saves) ~= "table" then return index end
+  local function normalized(path)
+    return type(path) == "string" and path:gsub("\\", "/"):gsub("/+", "/"):lower() or ""
+  end
+  local target = normalized(source.path)
+  for _, scanned in ipairs(inventory.saves) do
+    if normalized(scanned.source_save) == target and type(scanned.pokemon) == "table"
+        and #scanned.pokemon > 0 then
+      local restored, why = ExternalDex.syncInventory(index, { saves = { scanned } })
+      if not restored then
+        s.notice, s.noticeKind = "Could not restore " .. tostring(source.title) .. " from its scan: " .. tostring(why), "error"
+        return index
+      end
+      local saved, saveWhy = ExternalDex.save(s.service.fs, restored)
+      if not saved then
+        s.notice, s.noticeKind = "Could not restore " .. tostring(source.title) .. " index: " .. tostring(saveWhy), "error"
+        return index
+      end
+      s.notice, s.noticeKind = ("Restored %d scanned Pokémon for %s."):format(
+        #scanned.pokemon, tostring(source.title)), "ok"
+      return restored
+    end
+  end
+  return index
+end
+
 local function readPC(s)
   s.pcRows, s.pcBody, s.pcSave = {}, nil, nil
   local source = s.sources[s.sourceIndex]
@@ -93,11 +130,20 @@ local function readPC(s)
     end
     local ExternalDex = require("src.save_convert.ExternalDex")
     local index, why = ExternalDex.load(s.service.fs)
-    local indexed = index and index.sources[source.externalId]
-    if not indexed then s.notice, s.noticeKind = why or "That scanned save is no longer indexed.", "error"; return end
+    if not index then s.notice, s.noticeKind = why or "The external save index could not be loaded.", "error"; return end
+    local indexed = index.sources[source.externalId]
     local indexedCount = 0
-    for _ in pairs(indexed.records or {}) do indexedCount = indexedCount + 1 end
+    for _ in pairs(indexed and indexed.records or {}) do indexedCount = indexedCount + 1 end
     if indexedCount == 0 then
+      index = restoreExternalSourceFromInventory(s, source, index)
+      indexed = index and index.sources[source.externalId]
+      indexedCount = 0
+      for _ in pairs(indexed and indexed.records or {}) do indexedCount = indexedCount + 1 end
+    end
+    if not indexed then
+      s.notice, s.noticeKind = "That scanned save is no longer indexed.", "error"
+      return
+    elseif indexedCount == 0 then
       s.notice, s.noticeKind = "No Pokémon are indexed for " .. tostring(source.title) .. ".", "info"
     end
     for _, record in pairs(indexed.records or {}) do
