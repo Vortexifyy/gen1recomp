@@ -222,7 +222,8 @@ function Codec.transferToGen6(input)
   put32(24, transferredPid)
   dst[29] = transferredPid % 25
   dst[30] = src:byte(65) or 0 -- Fateful encounter, gender, and form.
-  copy(24, 30, 6) -- EVs.
+  copy(24, 30, 6) -- EVs, capped to the Gen 6 per-stat limit.
+  for offset = 30, 35 do dst[offset + 1] = math.min(dst[offset + 1], 252) end
   copy(30, 36, 6) -- Contest stats.
   dst[43] = src:byte(23) or 0 -- Markings.
   dst[44] = src:byte(131) or 0 -- Pokérus.
