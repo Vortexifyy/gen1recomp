@@ -2,6 +2,7 @@
 -- Rewrites are staged and hash-verified before replacing the source file.
 local bit = require("bit")
 local Gen8Save = {}
+local Experience = require("src.save_convert.Experience")
 local SIZE = 0x18764A
 local BOX_KEY, PARTY_KEY = 0x0D66012C, 0x2985FE5D
 local BOX_COUNT, BOX_SLOTS, SLOT_SIZE = 32, 30, 0x158
@@ -206,8 +207,12 @@ local function decodeRecord(raw)
   local tid=bytes[13]+bytes[14]*256
   local sid=bytes[15]+bytes[16]*256
   local pid=bytes[0x1D]+bytes[0x1E]*256+bytes[0x1F]*65536+bytes[0x20]*16777216
-  local level=bytes[0x149]
-  return {species=species, shiny=(unsigned(bit.bxor(tid,sid,bit.band(pid,0xFFFF),bit.rshift(pid,16)))<16), level=level, nickname=decodeNickname(bytes)}
+  local experience = bytes[0x11] + bytes[0x12] * 256
+    + bytes[0x13] * 65536 + bytes[0x14] * 16777216
+  local level = Experience.level(species, experience)
+  return {species=species, experience=experience,
+    shiny=(unsigned(bit.bxor(tid,sid,bit.band(pid,0xFFFF),bit.rshift(pid,16)))<16),
+    level=level, nickname=decodeNickname(bytes)}
 end
 local function fromHex(s)
   if type(s) ~= "string" or #s ~= SLOT_SIZE*2 or s:find("[^0-9a-fA-F]") then return nil end
