@@ -264,13 +264,24 @@ function Service:withdraw(source, refs, pcBox, repair)
     for _, ref in ipairs(refs) do
       local entry = Store.at(self.state, ref.box, ref.slot)
       if not entry or ids[entry.id] then return nil, "A selected Home Pokémon is missing." end
-      if not entry.external or entry.generation ~= source.generation or not entry.mon
-          or entry.mon.recordFormat ~= expectedFormat or type(entry.mon.recordData) ~= "string" then
-        return nil, "Only unchanged same-generation Pokémon records can move into this save."
+      if not entry.external or not entry.mon or type(entry.mon.recordData) ~= "string" then
+        return nil, "Only unchanged external Pokémon records can move into this save."
+      end
+      local recordData = entry.mon.recordData
+      if entry.generation ~= source.generation then
+        if entry.generation == 4 and source.generation == 5 and entry.mon.recordFormat == "pk136" then
+          local converted, convertWhy = require("src.save_convert.Gen45Pokemon").transferToGen5(recordData)
+          if not converted then return nil, convertWhy end
+          recordData = (converted:gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
+        else
+          return nil, "This cross-generation route is not implemented yet."
+        end
+      elseif entry.mon.recordFormat ~= expectedFormat then
+        return nil, "This Pokémon record does not match the destination save format."
       end
       ids[entry.id] = true
       selectedEntries[#selectedEntries + 1] = { ref = ref, entry = entry }
-      inserts[#inserts + 1] = { recordData = entry.mon.recordData,
+      inserts[#inserts + 1] = { recordData = recordData,
         location = isSword and pcBox == 0 and { kind = "party" } or { kind = "box", box = pcBox } }
     end
     local wrote, writeWhy, backup
