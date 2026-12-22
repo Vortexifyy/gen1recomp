@@ -229,7 +229,7 @@ local function readPC(s)
       s.pcRows[#s.pcRows + 1] = row
     end
     if #s.pcRows > 0 then
-      s.notice, s.noticeKind = ("%s: %d Pokémon loaded from the save index."):format(
+      s.notice, s.noticeKind = ("%s: %d Pokémon listed in this save. Select Pokémon and choose Move to Box to transfer them."):format(
         tostring(source.title), #s.pcRows), "info"
     end
     return
