@@ -292,6 +292,10 @@ function Service:withdraw(source, refs, pcBox, repair)
           local converted, convertWhy = require("src.save_convert.Gen45Pokemon").transferToGen6FromGen4(rawRecord)
           if not converted then return nil, convertWhy end
           recordData = encodeExternalRecord(converted)
+        elseif entry.generation == 5 and source.generation == 4 and entry.mon.recordFormat == "pk136" then
+          local converted, convertWhy = require("src.save_convert.Gen45Pokemon").transferToGen4(rawRecord)
+          if not converted then return nil, convertWhy end
+          recordData = encodeExternalRecord(converted)
         else
           return nil, "This cross-generation route is not implemented yet."
         end
