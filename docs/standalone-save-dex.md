@@ -70,7 +70,7 @@ can move same-generation records between Home and supported save files: DS Gen 4
 Pokémon record, update the title-specific checksums, verify the changed save by
 reading it again, and keep a `.g1r.bak` backup beside the source. Moves into DS
 and ORAS saves target PC boxes; Sword/Shield also supports Party as a destination.
-The Boxes tab supports one-way Gen 4 → Gen 5 external transfers. The transfer removes held items and Gen 4 HM moves that Gen 5 cannot accept; the app shows these losses for confirmation before writing. Reverse Gen 5 → Gen 4 and all other external cross-generation routes are not included yet.
+The Boxes tab supports one-way Gen 4 → Gen 5 and Gen 5 → Gen 6 external transfers. Gen 4 → Gen 5 removes held items and Gen 4 HM moves that Gen 5 cannot accept; Gen 5 → Gen 6 removes held items. Gen 5 → Gen 6 currently does not preserve Gen 5 ribbon and handler details, and the app warns before writing. Reverse routes and all other external cross-generation routes remain unavailable.
 
 
 The scanner handles raw Gen 4/5 DS saves, decrypted ORAS exports, and raw Sword/Shield `main` saves. It exports serialized PK4/PK5/PK6/PK8 records plus a title-specific adapter ID. Sword/Shield reads validate the save hash and block table; ORAS reads validate the BEEF block table; DS reads validate their save blocks. Folder scans also recognize an extensionless file named `main`. Current writers support same-generation record moves into PC boxes, and Sword/Shield can also receive party moves.
