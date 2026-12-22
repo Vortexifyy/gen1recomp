@@ -138,6 +138,8 @@ function Codec.decode(input)
     personality = pid, otId = tid, otSecretId = sid, experience = experience,
     level = Experience.level(species, experience),
     moves = {u16(plain, 41), u16(plain, 43), u16(plain, 45), u16(plain, 47)},
+    evs = { hp = plain:byte(25), atk = plain:byte(26), def = plain:byte(27),
+      spe = plain:byte(28), spa = plain:byte(29), spd = plain:byte(30) },
     ivs = { hp = bit.band(iv, 31), atk = bit.band(bit.rshift(iv, 5), 31),
       def = bit.band(bit.rshift(iv, 10), 31), spe = bit.band(bit.rshift(iv, 15), 31),
       spa = bit.band(bit.rshift(iv, 20), 31), spd = bit.band(bit.rshift(iv, 25), 31) },
