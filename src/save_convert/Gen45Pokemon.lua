@@ -163,8 +163,17 @@ function Codec.transferToGen5(input)
   local mon, why = Codec.decode(input)
   if not mon then return nil, why end
   local bytes = { mon.raw:byte(1, #mon.raw) }
-  local details = { heldItem = mon.heldItem, removedMoves = {} }
+  local details = { heldItem = mon.heldItem, removedMoves = {}, formReset = mon.species == 493 }
   put16(bytes, 11, 0)
+  bytes[21] = 70 -- Transfer resets original-trainer friendship.
+  for i = 69, 72 do bytes[i] = 0 end -- Clear Gen 4 extended location fields.
+  put16(bytes, 129, 30001) -- Poké Transfer met location in Gen 5.
+  bytes[133] = bit.band(bytes[133] or 0, 0x80) + math.min(mon.level or 1, 100)
+  bytes[135], bytes[136] = 0, 0 -- Clear HGSS-specific record bytes.
+  if mon.species == 493 then bytes[65] = bit.band(bytes[65] or 0, 7) end -- Arceus loses plate form.
+  if mon.species == 292 then
+    bytes[65] = bit.band(bytes[65] or 0, 0xF9) + 4 -- Shedinja is genderless.
+  end
   -- Gen 4 HMs cannot pass through the Gen 5 Transfer Lab.
   local blocked = { [15] = true, [19] = true, [57] = true, [70] = true,
     [127] = true, [249] = true, [250] = true, [431] = true, [432] = true }
