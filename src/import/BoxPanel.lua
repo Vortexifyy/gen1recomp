@@ -1164,7 +1164,9 @@ local function controls(imp, s, x, y, w, m, gridW)
             local mon = require("src.save_convert.Gen45Pokemon").decode(raw)
             if mon then
               if (entry.generation == 5 or entry.generation == 4) and source.generation == 6 then
-                warnings[#warnings + 1] = "Friendship will be set to 70 by this converter."
+                if entry.generation == 5 then
+                  warnings[#warnings + 1] = "Friendship will be set to 70 by this converter."
+                end
                 local evNames = { "HP", "Attack", "Defense", "Speed", "Special Attack", "Special Defense" }
                 local evValues = { mon.evs and mon.evs.hp, mon.evs and mon.evs.atk,
                   mon.evs and mon.evs.def, mon.evs and mon.evs.spe,
@@ -1183,7 +1185,7 @@ local function controls(imp, s, x, y, w, m, gridW)
                 warnings[#warnings + 1] = mon.heldItem == 229
                   and "Everstone will be removed." or ("Held item #%d will be removed."):format(mon.heldItem)
               end
-              if entry.generation == 4 and source.generation == 5 and mon.species == 493
+              if entry.generation == 4 and (source.generation == 5 or source.generation == 6) and mon.species == 493
                   and (raw:byte(65) or 0) > 7 then
                 warnings[#warnings + 1] = "Arceus will change to its Normal form."
               end
