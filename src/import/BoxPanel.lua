@@ -49,6 +49,27 @@ local function externalRecordLevel(mon)
   return nil
 end
 
+local function externalLocationKey(location)
+  if type(location) ~= "table" then return nil end
+  return table.concat({ location.kind or "", location.box or 0, location.slot or 0 }, ":")
+end
+
+local function readLiveExternalRecords(source)
+  local ok, records, warnings = pcall(function()
+    require("src.save_convert.ExternalAdapters").install()
+    local file, why = require("src.core.SaveData").openNative(source.path, "rb")
+    if not file then error(why or "Could not open the save.") end
+    local bytes = file:read("*a")
+    file:close()
+    local save, readWhy = require("src.save_convert.ExternalSave").read(
+      bytes, source.adapter, { path = source.path })
+    if not save then error(readWhy or "The save could not be read.") end
+    return save.records, save.warnings
+  end)
+  if not ok then return nil, records end
+  return records, nil, warnings
+end
+
 local function refreshHomeLevels(s)
   if not s.service then return end
   local nextState, changed = Store.copy(s.service.state), false
@@ -167,10 +188,28 @@ local function readPC(s)
     elseif indexedCount == 0 then
       s.notice, s.noticeKind = "No Pokémon are indexed for " .. tostring(source.title) .. ".", "info"
     end
+    local liveRecords, liveWhy = readLiveExternalRecords(source)
+    local liveByLocation = {}
+    for _, live in ipairs(liveRecords or {}) do
+      local key = externalLocationKey(live.location)
+      if key then liveByLocation[key] = live end
+    end
+    if not liveRecords and liveWhy then
+      s.notice, s.noticeKind = "Could not read live " .. tostring(source.title)
+        .. " levels: " .. tostring(liveWhy), "error"
+    end
     for _, record in pairs(indexed.records or {}) do
       local location, mon = record.location, record.mon
-      local species = tonumber(mon.species) or 0
-      local level, experience = externalRecordLevel(mon)
+      local live = liveByLocation[externalLocationKey(location)]
+      local species = tonumber(mon.species) or tonumber(live and live.species) or 0
+      local level, experience = live and tonumber(live.level), live and live.experience
+      if not level then level, experience = externalRecordLevel(mon) end
+      if live then
+        if not mon.recordData and live.recordData then
+          mon.recordData, mon.recordFormat = live.recordData, live.recordFormat
+        end
+        if not mon.nickname and live.nickname then mon.nickname = live.nickname end
+      end
       if level then
         mon.level = level
         if experience then mon.experience = experience end
