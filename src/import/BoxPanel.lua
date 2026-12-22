@@ -354,7 +354,7 @@ local function rowsForPC(s)
   end
   local out, bySlot = {}, {}
   local matches = require("src.box.Search").compile(s.query)
-  for _, row in ipairs(s.pcRows) do
+  for _, row in ipairs(s.pcRows or {}) do
     if (s.pcBox == 0 and row.where == "party") or (row.where == "box" and row.box == s.pcBox) then
       if s.query ~= "" then
         if matches(row.entry, row.source) then out[#out + 1] = row end
