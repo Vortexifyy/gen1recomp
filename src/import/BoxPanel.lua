@@ -985,6 +985,8 @@ local function controls(imp, s, x, y, w, m, gridW)
                 warnings[#warnings + 1] = "Arceus will change to its Normal form."
               end
               if entry.generation == 4 and source.generation == 5 then
+                warnings[#warnings + 1] = "Friendship will reset to 70."
+                warnings[#warnings + 1] = "Met location will become Poké Transfer."
                 local blocked = { [15] = true, [19] = true, [57] = true, [70] = true,
                   [127] = true, [249] = true, [250] = true, [431] = true, [432] = true }
                 local removed = false
