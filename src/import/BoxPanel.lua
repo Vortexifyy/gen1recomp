@@ -95,6 +95,11 @@ local function readPC(s)
     local index, why = ExternalDex.load(s.service.fs)
     local indexed = index and index.sources[source.externalId]
     if not indexed then s.notice, s.noticeKind = why or "That scanned save is no longer indexed.", "error"; return end
+    local indexedCount = 0
+    for _ in pairs(indexed.records or {}) do indexedCount = indexedCount + 1 end
+    if indexedCount == 0 then
+      s.notice, s.noticeKind = "No Pokémon are indexed for " .. tostring(source.title) .. ".", "info"
+    end
     for _, record in pairs(indexed.records or {}) do
       local location, mon = record.location, record.mon
       local species = tonumber(mon.species) or 0
