@@ -126,10 +126,6 @@ local function readPC(s)
   local source = s.sources[s.sourceIndex]
   if not source or not s.service then return end
   if source.external then
-    if isWritableExternal(source) and refreshExternalIndex then
-      local refreshed, refreshWhy = refreshExternalIndex(s, source)
-      if not refreshed then s.notice, s.noticeKind = "External save index refresh failed: " .. tostring(refreshWhy), "error" end
-    end
     local ExternalDex = require("src.save_convert.ExternalDex")
     local index, why = ExternalDex.load(s.service.fs)
     if not index then s.notice, s.noticeKind = why or "The external save index could not be loaded.", "error"; return end
