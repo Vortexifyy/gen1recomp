@@ -973,6 +973,7 @@ local function controls(imp, s, x, y, w, m, gridW)
             if mon then
               if entry.generation == 5 and source.generation == 6 then
                 warnings[#warnings + 1] = "Gen 5 ribbon and handler details are not preserved by this conversion."
+                warnings[#warnings + 1] = "Friendship will be initialized to 70."
               end
               if (tonumber(mon.heldItem) or 0) > 0 then
                 warnings[#warnings + 1] = mon.heldItem == 229
