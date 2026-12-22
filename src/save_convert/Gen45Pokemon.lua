@@ -269,6 +269,45 @@ function Codec.transferToGen6FromGen4(input)
   return gen6, first
 end
 
+-- Custom Gen 5 -> Gen 4 downgrade for Home returns. This is not an
+-- official game transfer: reject Gen 5 species and hidden-ability records,
+-- drop held items, and remove moves introduced after Gen 4.
+function Codec.transferToGen4(input)
+  local mon, why = Codec.decode(input)
+  if not mon then return nil, why end
+  if mon.species > 493 then
+    return nil, "This Gen 5 species cannot be stored in a Gen 4 game."
+  end
+  local bytes = { mon.raw:byte(1, #mon.raw) }
+  if bit.band(bytes[67] or 0, 1) ~= 0 then
+    return nil, "This Pokémon has a Gen 5 Hidden Ability that Gen 4 cannot store."
+  end
+  local details = { heldItem = mon.heldItem, removedMoves = {} }
+  put16(bytes, 11, 0)
+  bytes[21] = 70
+  for i = 69, 72 do bytes[i] = 0 end
+  -- Clear the Gen 5 Poké Transfer met location; Gen 4 cannot represent it.
+  bytes[129], bytes[130] = 0, 0
+  local moves, pp = {}, {}
+  for slot = 1, 4 do
+    local at = 41 + (slot - 1) * 2
+    local move = bytes[at] + bytes[at + 1] * 256
+    local points = bytes[49 + slot - 1]
+    if move >= 468 then
+      details.removedMoves[#details.removedMoves + 1] = move
+    else
+      moves[#moves + 1], pp[#pp + 1] = move, points
+    end
+  end
+  for slot = 1, 4 do
+    local move, points = moves[slot] or 0, pp[slot] or 0
+    local at = 41 + (slot - 1) * 2
+    bytes[at], bytes[at + 1] = move % 256, math.floor(move / 256)
+    bytes[49 + slot - 1] = points
+  end
+  return Codec.encode(toString(bytes)), details
+end
+
 function Codec.checksumValid(plain)
   return type(plain) == "string" and isValid(plain)
 end
