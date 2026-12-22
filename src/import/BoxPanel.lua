@@ -195,7 +195,47 @@ function BoxPanel.refresh(imp)
     organizers = previous.organizers, stageDraft = previous.stageDraft, stageDrafts = previous.stageDrafts,
     stageUndo = previous.stageUndo, stageIndex = previous.stageIndex, stagePiece = previous.stagePiece,
     stageSection = previous.stageSection }
-  local dex = service and require("src.save_convert.ExternalDex").load(service.fs)
+  local dex, dexWhy
+  if service then
+    local ExternalDex = require("src.save_convert.ExternalDex")
+    dex, dexWhy = ExternalDex.load(service.fs)
+    local homeHasExternal = false
+    for _, box in ipairs(service.state.boxes or {}) do
+      for _, entry in pairs(box.mons or {}) do
+        if entry.external then homeHasExternal = true; break end
+      end
+      if homeHasExternal then break end
+    end
+    if dex and ExternalDex.count(dex) == 0 and not homeHasExternal then
+      local inventoryPath = require("src.import.PokedexCollection").lastInventoryPath()
+      if inventoryPath ~= "" then
+        local file = require("src.core.SaveData").openNative(inventoryPath, "rb")
+        if file then
+          local size = file:seek("end")
+          if size and size <= 4 * 1024 * 1024 then
+            file:seek("set", 0)
+            local body = file:read("*a")
+            local inventory = require("src.link.Json").decode(body, 4 * 1024 * 1024)
+            if type(inventory) == "table" then
+              local restored, restoreWhy = ExternalDex.syncInventory(dex, inventory)
+              if restored and ExternalDex.count(restored) > 0 then
+                local saved, saveWhy = ExternalDex.save(service.fs, restored)
+                if saved then
+                  dex = restored
+                  s.notice, s.noticeKind = "Restored scanned Pokémon from the saved inventory.", "ok"
+                else
+                  s.notice, s.noticeKind = "Could not restore the scanned Pokémon index: " .. tostring(saveWhy), "error"
+                end
+              elseif restoreWhy then
+                s.notice, s.noticeKind = "Could not restore the scanned Pokémon index: " .. tostring(restoreWhy), "error"
+              end
+            end
+          end
+          file:close()
+        end
+      end
+    end
+  end
   local externalIds = {}
   for id in pairs(dex and dex.sources or {}) do externalIds[#externalIds + 1] = id end
   table.sort(externalIds)
