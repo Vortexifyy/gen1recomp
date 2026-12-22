@@ -962,7 +962,9 @@ local function controls(imp, s, x, y, w, m, gridW)
         local warnings = {}
         for _, ref in ipairs(refs) do
           local entry = Store.at(s.service.state, ref.box, ref.slot)
-          if entry and entry.generation == 4 and entry.external and entry.mon
+          local forwardExternalRoute = entry and ((entry.generation == 4 and source.generation == 5)
+            or (entry.generation == 5 and source.generation == 6))
+          if forwardExternalRoute and entry.external and entry.mon
               and entry.mon.recordFormat == "pk136" and type(entry.mon.recordData) == "string" then
             local raw = (entry.mon.recordData:gsub("%x%x", function(pair)
               return string.char(tonumber(pair, 16))
