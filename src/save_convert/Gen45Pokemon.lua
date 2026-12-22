@@ -157,6 +157,16 @@ function Codec.encode(plain)
   return toString(bytes)
 end
 
+-- Gen 4 -> Gen 5 is a one-way transfer. Preserve the shared encrypted record
+-- fields, but remove the held item before writing the PK5 into a Gen 5 save.
+function Codec.transferToGen5(input)
+  local mon, why = Codec.decode(input)
+  if not mon then return nil, why end
+  local bytes = { mon.raw:byte(1, #mon.raw) }
+  put16(bytes, 11, 0)
+  return Codec.encode(toString(bytes)), mon.heldItem
+end
+
 function Codec.checksumValid(plain)
   return type(plain) == "string" and isValid(plain)
 end
