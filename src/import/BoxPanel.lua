@@ -1171,7 +1171,7 @@ local function controls(imp, s, x, y, w, m, gridW)
                 if mon.species > 493 then
                   warnings[#warnings + 1] = "Species introduced after Gen 4 cannot be stored in Platinum / HeartGold / SoulSilver."
                 end
-                if bit.band(raw:byte(67) or 0, 1) ~= 0 then
+                if (raw:byte(67) or 0) % 2 == 1 then
                   warnings[#warnings + 1] = "Gen 5 Hidden Abilities cannot be stored in Gen 4; this Pokémon will be refused."
                 end
                 local hasNewMove = false
