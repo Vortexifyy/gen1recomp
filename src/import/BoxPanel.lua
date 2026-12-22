@@ -111,6 +111,8 @@ local function restoreExternalSourceFromInventory(s, source, index)
         s.notice, s.noticeKind = "Could not restore " .. tostring(source.title) .. " index: " .. tostring(saveWhy), "error"
         return index
       end
+      source.externalId = scanned.source_save
+      source.path = scanned.source_save
       s.notice, s.noticeKind = ("Restored %d scanned Pokémon for %s."):format(
         #scanned.pokemon, tostring(source.title)), "ok"
       return restored
