@@ -194,6 +194,7 @@ function BoxPanel.refresh(imp)
     pcBox = previous.pcBox or 1, query = previous.query or "", sort = previous.sort or "slot",
     selectedBox = {}, selectedPC = {}, pageBox = 1, pagePC = 1, sourcePage = 1, filterQuery = previous.filterQuery,
     filters = previous.filters, view = previous.view or "box", multi = previous.multi ~= false,
+    sourceUserSelected = previous.sourceUserSelected == true,
     toolsPage = previous.toolsPage ~= "Themes" and previous.toolsPage or nil, toolsOpen = previous.toolsOpen,
     organizers = previous.organizers, stageDraft = previous.stageDraft, stageDrafts = previous.stageDrafts,
     stageUndo = previous.stageUndo, stageIndex = previous.stageIndex, stagePiece = previous.stagePiece,
@@ -250,7 +251,7 @@ function BoxPanel.refresh(imp)
       label = scanned.title .. " · save",
     }
   end
-  local was = previous.sources and previous.sources[previous.sourceIndex]
+  local was = previous.sourceUserSelected and previous.sources and previous.sources[previous.sourceIndex]
   local restored = false
   if was then
     for i, source in ipairs(s.sources) do
@@ -1167,6 +1168,7 @@ local function drawBody(imp, s, x, y, w, _, m)
   UI.dropdown(imp, x, y, sourceW - headerH - gap, headerH, "choose-save", source and "Save: " .. source.label or "Choose a save",
     options, s.sourceIndex, function(index)
       if index == s.sourceIndex then return end
+      s.sourceUserSelected = true
       UI.change(imp, s, "sourceIndex", index)
       s.pcBox, s.pagePC, s.selectedPC, s.movingPC = 1, 1, {}, nil
       if s.inspectKind == "pc" then s.inspect, s.inspectKind, s.inspectRef = nil, nil, nil end
