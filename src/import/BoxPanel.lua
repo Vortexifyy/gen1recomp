@@ -972,7 +972,6 @@ local function controls(imp, s, x, y, w, m, gridW)
             local mon = require("src.save_convert.Gen45Pokemon").decode(raw)
             if mon then
               if entry.generation == 5 and source.generation == 6 then
-                
                 warnings[#warnings + 1] = "Friendship will be set to 70 by this converter."
                 local evNames = { "HP", "Attack", "Defense", "Speed", "Special Attack", "Special Defense" }
                 local evValues = { mon.evs and mon.evs.hp, mon.evs and mon.evs.atk,
