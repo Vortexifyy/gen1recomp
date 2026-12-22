@@ -218,7 +218,7 @@ function Codec.transferToGen6(input)
   copy(8, 8, 12) -- Species, item (cleared below), IDs, and experience.
   put16(10, 0) -- Gen 5 -> 6 transfer drops held items.
   dst[21] = src:byte(22) or 0 -- Ability ID.
-  dst[22] = bit.band(src:byte(67) or 0, 1) ~= 0 and 2 or 0 -- Hidden ability marker.
+  dst[22] = bit.band(src:byte(67) or 0, 1) ~= 0 and 4 or 1 -- Hidden / default ability slot.
   put32(24, transferredPid)
   dst[29] = transferredPid % 25
   dst[30] = src:byte(65) or 0 -- Fateful encounter, gender, and form.
