@@ -189,7 +189,11 @@ function BoxPanel.refresh(imp)
     stageUndo = previous.stageUndo, stageIndex = previous.stageIndex, stagePiece = previous.stagePiece,
     stageSection = previous.stageSection }
   local dex = service and require("src.save_convert.ExternalDex").load(service.fs)
-  for id, scanned in pairs(dex and dex.sources or {}) do
+  local externalIds = {}
+  for id in pairs(dex and dex.sources or {}) do externalIds[#externalIds + 1] = id end
+  table.sort(externalIds)
+  for _, id in ipairs(externalIds) do
+    local scanned = dex.sources[id]
     s.sources[#s.sources + 1] = {
       external = true, externalId = id, path = scanned.path or id,
       title = scanned.title, generation = scanned.generation, adapter = scanned.adapter,
@@ -197,10 +201,16 @@ function BoxPanel.refresh(imp)
     }
   end
   local was = previous.sources and previous.sources[previous.sourceIndex]
+  local restored = false
   if was then
     for i, source in ipairs(s.sources) do
       if source.external == was.external and source.path == was.path
-          and source.slotId == was.slotId then s.sourceIndex = i; break end
+          and source.slotId == was.slotId then s.sourceIndex, restored = i, true; break end
+    end
+  end
+  if not restored then
+    for i, source in ipairs(s.sources) do
+      if source.external then s.sourceIndex, s.view = i, "pc"; break end
     end
   end
   local current = s.sources[s.sourceIndex]
