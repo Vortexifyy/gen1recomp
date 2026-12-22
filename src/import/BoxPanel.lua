@@ -958,7 +958,7 @@ local function controls(imp, s, x, y, w, m, gridW)
         or (kind == "pc" and "Pokémon deposited." or "Pokémon withdrawn."))))
     end
     if source and source.external then
-      if kind == "box" and source.generation == 5 then
+      if kind == "box" and (source.generation == 5 or source.generation == 6) then
         local warnings = {}
         for _, ref in ipairs(refs) do
           local entry = Store.at(s.service.state, ref.box, ref.slot)
@@ -971,6 +971,9 @@ local function controls(imp, s, x, y, w, m, gridW)
             end))
             local mon = require("src.save_convert.Gen45Pokemon").decode(raw)
             if mon then
+              if entry.generation == 5 and source.generation == 6 then
+                warnings[#warnings + 1] = "Gen 5 ribbon and handler details are not preserved by this conversion."
+              end
               if (tonumber(mon.heldItem) or 0) > 0 then
                 warnings[#warnings + 1] = mon.heldItem == 229
                   and "Everstone will be removed." or ("Held item #%d will be removed."):format(mon.heldItem)
@@ -993,7 +996,7 @@ local function controls(imp, s, x, y, w, m, gridW)
           end
           options[#options + 1] = { id = "confirm", label = "Transfer with these changes", icon = "arrow-right" }
           options[#options + 1] = { id = "cancel", label = "Cancel", icon = "x" }
-          UI.open(imp, "Review Gen 4 → Gen 5 transfer", options, nil,
+          UI.open(imp, source.generation == 5 and "Review transfer to Gen 5" or "Review transfer to Gen 6", options, nil,
             function(id) if id == "confirm" then transfer(false) end end)
           return
         end
