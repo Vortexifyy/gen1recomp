@@ -257,6 +257,18 @@ function Codec.transferToGen6(input)
   return encoded, { heldItem = mon.heldItem }
 end
 
+-- Gen 4 -> Gen 6 follows the same supported two-step path as the games:
+-- first normalize through Poké Transfer (Gen 5), then convert to PK6.
+function Codec.transferToGen6FromGen4(input)
+  local gen5, first = Codec.transferToGen5(input)
+  if not gen5 then return nil, first end
+  local gen6, second = Codec.transferToGen6(gen5)
+  if not gen6 then return nil, second end
+  first = type(first) == "table" and first or {}
+  first.gen5ToGen6 = type(second) == "table" and second or {}
+  return gen6, first
+end
+
 function Codec.checksumValid(plain)
   return type(plain) == "string" and isValid(plain)
 end
