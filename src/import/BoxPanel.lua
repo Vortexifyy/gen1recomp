@@ -162,6 +162,13 @@ refreshExternalIndex = function(s, source)
   local index
   index, why = ExternalDex.load(s.service.fs)
   if not index then return nil, why end
+  local indexed = index.sources[source.externalId]
+  local indexedCount, liveCount = 0, #save.records
+  for _ in pairs(indexed and indexed.records or {}) do indexedCount = indexedCount + 1 end
+  if liveCount < indexedCount then
+    return nil, ("The live save reader found %d Pokémon, fewer than the %d already indexed. "
+      .. "Keeping the existing list; rescan the save before replacing it."):format(liveCount, indexedCount)
+  end
   local updated
   updated, why = ExternalDex.sync(index, {
     source = { savePath = source.path, title = save.title or source.title,
