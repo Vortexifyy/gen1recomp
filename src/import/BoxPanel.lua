@@ -26,6 +26,29 @@ local function externalRecordBytes(hex)
   return (hex:gsub("%x%x", function(pair) return string.char(tonumber(pair, 16)) end))
 end
 
+local function externalRecordLevel(mon)
+  if type(mon) ~= "table" then return nil end
+  local raw = externalRecordBytes(mon.recordData)
+  local decoder
+  if raw and mon.recordFormat == "pk136" then
+    decoder = require("src.save_convert.Gen45Pokemon").decode
+  elseif raw and mon.recordFormat == "pk6" then
+    decoder = require("src.save_convert.Gen6Save").decodeRecord
+  elseif raw and mon.recordFormat == "pk8" then
+    decoder = require("src.save_convert.Gen8Save").decodeRecord
+  end
+  if decoder then
+    local ok, decoded = pcall(decoder, raw)
+    if ok and decoded and type(decoded.level) == "number"
+        and decoded.level >= 1 and decoded.level <= 100 then
+      return decoded.level, decoded.experience
+    end
+  end
+  local level = tonumber(mon.level)
+  if level and level >= 1 and level <= 100 then return math.floor(level), mon.experience end
+  return nil
+end
+
 local function refreshHomeLevels(s)
   if not s.service then return end
   local nextState, changed = Store.copy(s.service.state), false
@@ -147,6 +170,11 @@ local function readPC(s)
     for _, record in pairs(indexed.records or {}) do
       local location, mon = record.location, record.mon
       local species = tonumber(mon.species) or 0
+      local level, experience = externalRecordLevel(mon)
+      if level then
+        mon.level = level
+        if experience then mon.experience = experience end
+      end
       local name = externalSpeciesName(species, s)
       local row = {
         where = location.kind, box = location.box or 0,
@@ -155,7 +183,7 @@ local function readPC(s)
         entry = {
           external = true, version = "external", generation = source.generation,
           mon = mon, sourceTitle = source.title, origin = record.origin,
-          display = { name = mon.nickname and mon.nickname ~= "" and mon.nickname or name, species = name, national = species, level = tonumber(mon.level) or 0,
+          display = { name = mon.nickname and mon.nickname ~= "" and mon.nickname or name, species = name, national = species, level = level or 0,
             types = "", item = "", shiny = mon.isShiny == true, egg = false },
         },
       }
