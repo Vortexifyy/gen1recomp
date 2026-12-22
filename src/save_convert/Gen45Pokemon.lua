@@ -188,6 +188,63 @@ function Codec.transferToGen5(input)
   return Codec.encode(toString(bytes)), details
 end
 
+-- Gen 5 -> Gen 6 transfer. The PK6 layout differs from PK5, and Gen 6
+-- uses a 1/16 shiny threshold, so transfer adjusts PID while retaining EC.
+function Codec.transferToGen6(input)
+  local mon, why = Codec.decode(input)
+  if not mon then return nil, why end
+  local src = mon.raw
+  local dst = {}
+  for i = 1, 232 do dst[i] = 0 end
+  local function copy(srcOffset, dstOffset, length)
+    for i = 0, length - 1 do dst[dstOffset + i + 1] = src:byte(srcOffset + i + 1) or 0 end
+  end
+  local function put32(offset, value)
+    value = value % 4294967296
+    for i = 0, 3 do dst[offset + i + 1] = math.floor(value / (256 ^ i)) % 256 end
+  end
+  local function put16(offset, value)
+    dst[offset + 1], dst[offset + 2] = value % 256, math.floor(value / 256) % 256
+  end
+  local oldPid = u32(src, 1)
+  local tid, sid = u16(src, 13), u16(src, 15)
+  local transferredPid = oldPid
+  local shinyXor = bit.bxor(tid, sid, bit.band(oldPid, 65535), bit.rshift(oldPid, 16))
+  if bit.band(shinyXor, 0xFFF8) == 8 then
+    transferredPid = oldPid >= 2147483648 and oldPid - 2147483648 or oldPid + 2147483648
+  end
+  put32(0, oldPid) -- Encryption Constant remains the original PID.
+  put16(4, 0)
+  copy(9, 8, 12) -- Species, item (cleared below), IDs, and experience.
+  put16(10, 0) -- Gen 5 -> 6 transfer drops held items.
+  dst[21] = src:byte(22) or 0 -- Ability ID.
+  dst[22] = bit.band(src:byte(67) or 0, 1) ~= 0 and 2 or 0 -- Hidden ability marker.
+  put32(24, transferredPid)
+  dst[29] = transferredPid % 25
+  dst[30] = src:byte(65) or 0 -- Fateful encounter, gender, and form.
+  copy(25, 31, 6) -- EVs.
+  copy(31, 37, 6) -- Contest stats.
+  dst[43] = src:byte(23) or 0 -- Markings.
+  dst[44] = src:byte(131) or 0 -- Pokérus.
+  copy(41, 91, 8) -- Moves.
+  copy(49, 99, 4) -- Current PP.
+  copy(53, 103, 4) -- PP Ups.
+  copy(57, 117, 4) -- IVs and egg/nickname flags.
+  copy(73, 65, 22) -- Nickname.
+  copy(105, 177, 16) -- Original Trainer name.
+  dst[203] = 70 -- Transfer resets friendship to base value.
+  copy(121, 217, 2) -- Egg location.
+  copy(129, 219, 2) -- Met location.
+  dst[221] = src:byte(132) or 0 -- Ball.
+  dst[222] = src:byte(133) or 0 -- Met level / OT gender.
+  dst[224] = src:byte(96) or 0 -- Origin game.
+  dst[228] = src:byte(24) or 0 -- Language.
+  local plain = toString(dst)
+  local encoded, encodeWhy = require("src.save_convert.Gen6Save").encodeRecord(plain)
+  if not encoded then return nil, encodeWhy end
+  return encoded, { heldItem = mon.heldItem }
+end
+
 function Codec.checksumValid(plain)
   return type(plain) == "string" and isValid(plain)
 end
