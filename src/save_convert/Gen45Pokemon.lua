@@ -226,15 +226,15 @@ function Codec.transferToGen6(input)
   copy(31, 37, 6) -- Contest stats.
   dst[43] = src:byte(23) or 0 -- Markings.
   dst[44] = src:byte(131) or 0 -- Pokérus.
-  copy(41, 91, 8) -- Moves.
-  copy(49, 99, 4) -- Current PP.
-  copy(53, 103, 4) -- PP Ups.
-  copy(57, 117, 4) -- IVs and egg/nickname flags.
-  copy(73, 65, 22) -- Nickname.
-  copy(105, 177, 16) -- Original Trainer name.
+  copy(41, 90, 8) -- Moves.
+  copy(49, 98, 4) -- Current PP.
+  copy(53, 102, 4) -- PP Ups.
+  copy(57, 116, 4) -- IVs and egg/nickname flags.
+  copy(73, 64, 22) -- Nickname.
+  copy(105, 176, 16) -- Original Trainer name.
   dst[203] = 70 -- Transfer resets friendship to base value.
-  copy(121, 217, 2) -- Egg location.
-  copy(129, 219, 2) -- Met location.
+  copy(127, 216, 2) -- Egg location.
+  copy(128, 218, 2) -- Met location.
   dst[221] = src:byte(132) or 0 -- Ball.
   dst[222] = src:byte(133) or 0 -- Met level / OT gender.
   dst[224] = src:byte(96) or 0 -- Origin game.
