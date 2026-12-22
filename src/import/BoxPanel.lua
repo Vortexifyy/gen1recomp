@@ -957,7 +957,47 @@ local function controls(imp, s, x, y, w, m, gridW)
         or (repair and (kind == "pc" and "Pokémon repaired and deposited." or "Pokémon repaired and withdrawn.")
         or (kind == "pc" and "Pokémon deposited." or "Pokémon withdrawn."))))
     end
-    if source and source.external then return transfer(false) end
+    if source and source.external then
+      if kind == "box" and source.generation == 5 then
+        local warnings = {}
+        for _, ref in ipairs(refs) do
+          local entry = Store.at(s.service.state, ref.box, ref.slot)
+          if entry and entry.generation == 4 and entry.external and entry.mon
+              and entry.mon.recordFormat == "pk136" and type(entry.mon.recordData) == "string" then
+            local raw = (entry.mon.recordData:gsub("%x%x", function(pair)
+              return string.char(tonumber(pair, 16))
+            end))
+            local mon = require("src.save_convert.Gen45Pokemon").decode(raw)
+            if mon then
+              if (tonumber(mon.heldItem) or 0) > 0 then
+                warnings[#warnings + 1] = mon.heldItem == 229
+                  and "Everstone will be removed." or ("Held item #%d will be removed."):format(mon.heldItem)
+              end
+              local blocked = { [15] = true, [19] = true, [57] = true, [70] = true,
+                [127] = true, [249] = true, [250] = true, [431] = true, [432] = true }
+              local removed = false
+              for _, move in ipairs(mon.moves or {}) do
+                if blocked[move] then removed = true; break end
+              end
+              if removed then warnings[#warnings + 1] = "Gen 4 HM moves that Gen 5 cannot accept will be removed." end
+            end
+          end
+        end
+        if #warnings > 0 then
+          local options = {}
+          for i, warning in ipairs(warnings) do
+            options[#options + 1] = { id = "warning-" .. i, label = warning,
+              icon = "triangle-alert", disabled = true }
+          end
+          options[#options + 1] = { id = "confirm", label = "Transfer with these changes", icon = "arrow-right" }
+          options[#options + 1] = { id = "cancel", label = "Cancel", icon = "x" }
+          UI.open(imp, "Review Gen 4 → Gen 5 transfer", options, nil,
+            function(id) if id == "confirm" then transfer(false) end end)
+          return
+        end
+      end
+      return transfer(false)
+    end
     local illegal = s.service:audit(source, refs, kind)
     if #illegal == 0 then return transfer(false) end
     local options = {}
