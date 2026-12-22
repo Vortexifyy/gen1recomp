@@ -95,24 +95,22 @@ local function readPC(s)
     local index, why = ExternalDex.load(s.service.fs)
     local indexed = index and index.sources[source.externalId]
     if not indexed then s.notice, s.noticeKind = why or "That scanned save is no longer indexed.", "error"; return end
-    for _, record in ipairs(ExternalDex.list(index)) do
-      if record.origin and record.origin.savePath == source.path then
-        local location, mon = record.location, record.mon
-        local species = tonumber(mon.species) or 0
-        local name = externalSpeciesName(species, s)
-        local row = {
-          where = location.kind, box = location.box or 0,
-          index = location.slot, key = record.id, source = source.title,
-          externalRecord = record,
-          entry = {
-            external = true, version = "external", generation = source.generation,
-            mon = mon, sourceTitle = source.title, origin = record.origin,
-            display = { name = mon.nickname and mon.nickname ~= "" and mon.nickname or name, species = name, national = species, level = tonumber(mon.level) or 0,
-              types = "", moves = "", item = "", shiny = mon.isShiny == true, egg = false },
-          },
-        }
-        s.pcRows[#s.pcRows + 1] = row
-      end
+    for _, record in pairs(indexed.records or {}) do
+      local location, mon = record.location, record.mon
+      local species = tonumber(mon.species) or 0
+      local name = externalSpeciesName(species, s)
+      local row = {
+        where = location.kind, box = location.box or 0,
+        index = location.slot, key = record.id, source = source.title,
+        externalRecord = record,
+        entry = {
+          external = true, version = "external", generation = source.generation,
+          mon = mon, sourceTitle = source.title, origin = record.origin,
+          display = { name = mon.nickname and mon.nickname ~= "" and mon.nickname or name, species = name, national = species, level = tonumber(mon.level) or 0,
+            types = "", item = "", shiny = mon.isShiny == true, egg = false },
+        },
+      }
+      s.pcRows[#s.pcRows + 1] = row
     end
     return
   end
