@@ -1151,13 +1151,14 @@ local function controls(imp, s, x, y, w, m, gridW)
         or (kind == "pc" and "Pokémon deposited." or "Pokémon withdrawn."))))
     end
     if source and source.external then
-      if kind == "box" and (source.generation == 5 or source.generation == 6) then
+      if kind == "box" and (source.generation == 4 or source.generation == 5 or source.generation == 6) then
         local warnings = {}
         for _, ref in ipairs(refs) do
           local entry = Store.at(s.service.state, ref.box, ref.slot)
           local forwardExternalRoute = entry and ((entry.generation == 4 and source.generation == 5)
             or (entry.generation == 5 and source.generation == 6)
-            or (entry.generation == 4 and source.generation == 6))
+            or (entry.generation == 4 and source.generation == 6)
+            or (entry.generation == 5 and source.generation == 4))
           if forwardExternalRoute and entry.external and entry.mon
               and entry.mon.recordFormat == "pk136" and type(entry.mon.recordData) == "string" then
             local raw = (entry.mon.recordData:gsub("%x%x", function(pair)
@@ -1165,6 +1166,20 @@ local function controls(imp, s, x, y, w, m, gridW)
             end))
             local mon = require("src.save_convert.Gen45Pokemon").decode(raw)
             if mon then
+              if entry.generation == 5 and source.generation == 4 then
+                warnings[#warnings + 1] = "This is a G1R-only return; Black/White cannot transfer Pokémon to Gen 4."
+                if mon.species > 493 then
+                  warnings[#warnings + 1] = "Species introduced after Gen 4 cannot be stored in Platinum / HeartGold / SoulSilver."
+                end
+                if bit.band(raw:byte(67) or 0, 1) ~= 0 then
+                  warnings[#warnings + 1] = "Gen 5 Hidden Abilities cannot be stored in Gen 4; this Pokémon will be refused."
+                end
+                local hasNewMove = false
+                for _, move in ipairs(mon.moves or {}) do
+                  if move >= 468 then hasNewMove = true; break end
+                end
+                if hasNewMove then warnings[#warnings + 1] = "Moves introduced in Gen 5 will be removed." end
+              end
               if (entry.generation == 5 or entry.generation == 4) and source.generation == 6 then
                 if entry.generation == 5 then
                   warnings[#warnings + 1] = "Friendship will be set to 70 by this converter."
@@ -1213,7 +1228,8 @@ local function controls(imp, s, x, y, w, m, gridW)
           end
           options[#options + 1] = { id = "confirm", label = "Transfer with these changes", icon = "arrow-right" }
           options[#options + 1] = { id = "cancel", label = "Cancel", icon = "x" }
-          UI.open(imp, source.generation == 5 and "Review transfer to Gen 5" or "Review transfer to Gen 6", options, nil,
+          UI.open(imp, source.generation == 5 and "Review transfer to Gen 5"
+            or source.generation == 4 and "Review return to Gen 4" or "Review transfer to Gen 6", options, nil,
             function(id) if id == "confirm" then transfer(false) end end)
           return
         end
