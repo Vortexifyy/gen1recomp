@@ -13,6 +13,15 @@ local function sourceCart(source)
   return source.cartId or type(source.path) == "string" and source.path:match("^saves/cart_([%w%._%-]+)/slot%d+%.lua$") or nil
 end
 
+local function decodeExternalRecord(hex)
+  if type(hex) ~= "string" or #hex % 2 ~= 0 or hex:find("[^0-9a-fA-F]") then return nil end
+  return (hex:gsub("%x%x", function(pair) return string.char(tonumber(pair, 16)) end))
+end
+
+local function encodeExternalRecord(bytes)
+  return (bytes:gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
+end
+
 function Service.open(fs)
   fs = fs or SaveData.persistenceFs()
   if not fs then return nil, "Save storage is unavailable." end
@@ -269,18 +278,20 @@ function Service:withdraw(source, refs, pcBox, repair)
       end
       local recordData = entry.mon.recordData
       if entry.generation ~= source.generation then
+        local rawRecord = entry.mon.recordFormat == "pk136" and decodeExternalRecord(recordData) or nil
+        if not rawRecord then return nil, "The selected Gen 4/5 Pokémon record is not valid hexadecimal data." end
         if entry.generation == 4 and source.generation == 5 and entry.mon.recordFormat == "pk136" then
-          local converted, convertWhy = require("src.save_convert.Gen45Pokemon").transferToGen5(recordData)
+          local converted, convertWhy = require("src.save_convert.Gen45Pokemon").transferToGen5(rawRecord)
           if not converted then return nil, convertWhy end
-          recordData = (converted:gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
+          recordData = encodeExternalRecord(converted)
         elseif entry.generation == 5 and source.generation == 6 and entry.mon.recordFormat == "pk136" then
-          local converted, convertWhy = require("src.save_convert.Gen45Pokemon").transferToGen6(recordData)
+          local converted, convertWhy = require("src.save_convert.Gen45Pokemon").transferToGen6(rawRecord)
           if not converted then return nil, convertWhy end
-          recordData = (converted:gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
+          recordData = encodeExternalRecord(converted)
         elseif entry.generation == 4 and source.generation == 6 and entry.mon.recordFormat == "pk136" then
-          local converted, convertWhy = require("src.save_convert.Gen45Pokemon").transferToGen6FromGen4(recordData)
+          local converted, convertWhy = require("src.save_convert.Gen45Pokemon").transferToGen6FromGen4(rawRecord)
           if not converted then return nil, convertWhy end
-          recordData = (converted:gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
+          recordData = encodeExternalRecord(converted)
         else
           return nil, "This cross-generation route is not implemented yet."
         end
