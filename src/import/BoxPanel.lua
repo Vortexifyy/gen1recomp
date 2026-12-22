@@ -972,9 +972,21 @@ local function controls(imp, s, x, y, w, m, gridW)
             local mon = require("src.save_convert.Gen45Pokemon").decode(raw)
             if mon then
               if entry.generation == 5 and source.generation == 6 then
-                warnings[#warnings + 1] = "Gen 5 ribbon and handler details are not preserved by this conversion."
-                warnings[#warnings + 1] = "Friendship will be initialized to 70."
-                warnings[#warnings + 1] = "Gen 6 may normalize the ability slot."
+                
+                warnings[#warnings + 1] = "Friendship will be set to 70 by this converter."
+                local evNames = { "HP", "Attack", "Defense", "Speed", "Special Attack", "Special Defense" }
+                local evValues = { mon.evs and mon.evs.hp, mon.evs and mon.evs.atk,
+                  mon.evs and mon.evs.def, mon.evs and mon.evs.spe,
+                  mon.evs and mon.evs.spa, mon.evs and mon.evs.spd }
+                local capped = {}
+                for stat, value in ipairs(evValues) do
+                  if (tonumber(value) or 0) > 252 then capped[#capped + 1] = evNames[stat] end
+                end
+                if #capped > 0 then
+                  warnings[#warnings + 1] = "EVs above 252 will be capped: " .. table.concat(capped, ", ") .. "."
+                end
+                warnings[#warnings + 1] = "The ability slot may be normalized to match Gen 6 data."
+                warnings[#warnings + 1] = "Gen 5 ribbons and handler details are not carried into the new record."
               end
               if (tonumber(mon.heldItem) or 0) > 0 then
                 warnings[#warnings + 1] = mon.heldItem == 229
