@@ -273,6 +273,10 @@ function Service:withdraw(source, refs, pcBox, repair)
           local converted, convertWhy = require("src.save_convert.Gen45Pokemon").transferToGen5(recordData)
           if not converted then return nil, convertWhy end
           recordData = (converted:gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
+        elseif entry.generation == 5 and source.generation == 6 and entry.mon.recordFormat == "pk136" then
+          local converted, convertWhy = require("src.save_convert.Gen45Pokemon").transferToGen6(recordData)
+          if not converted then return nil, convertWhy end
+          recordData = (converted:gsub(".", function(byte) return ("%02x"):format(byte:byte()) end))
         else
           return nil, "This cross-generation route is not implemented yet."
         end
