@@ -228,6 +228,21 @@ function BoxPanel.refresh(imp)
   imp._boxState = s
   refreshHomeLevels(s)
   readPC(s)
+  if current and current.external and #s.pcRows > 0 then
+    local hasVisible = false
+    for _, row in ipairs(s.pcRows) do
+      if (s.pcBox == 0 and row.where == "party")
+          or (row.where == "box" and row.box == s.pcBox) then
+        hasVisible = true
+        break
+      end
+    end
+    if not hasVisible then
+      local first = s.pcRows[1]
+      s.pcBox = first.where == "party" and 0 or first.box
+      s.pagePC = 1
+    end
+  end
   if service and previous.service and previous.service.body == service.body and previous.selectedBox then
     s.selectedBox = previous.selectedBox
   end
