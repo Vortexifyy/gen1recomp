@@ -271,6 +271,44 @@ end
 
 Gen6Save.decodeRecord = decryptRecord
 
+-- Encode a decrypted PK6 storage record using the Gen 6 encryption constant,
+-- block permutation, and checksum rules.
+function Gen6Save.encodeRecord(plain)
+  if type(plain) ~= "string" or #plain ~= 232 then
+    return nil, "A Gen 6 Pokémon record must be 232 bytes."
+  end
+  local bytes = byteTable(plain)
+  local sum = checksum(plain)
+  p16(bytes, 6, sum)
+  local ec = u32(plain, 0)
+  local index = (math.floor(ec / 8192) % 32) % 24 + 1
+  local order = ORDERS[index]
+  local inverse = {}
+  for slot = 1, 4 do inverse[order[slot] + 1] = slot - 1 end
+  local current = {0, 1, 2, 3}
+  for slot = 1, 3 do
+    local desired, found = inverse[slot], slot
+    while current[found] ~= desired do found = found + 1 end
+    if found ~= slot then
+      for k = 0, 55 do
+        local a, b = 9 + (slot - 1) * 56 + k, 9 + (found - 1) * 56 + k
+        bytes[a], bytes[b] = bytes[b], bytes[a]
+      end
+      current[slot], current[found] = current[found], current[slot]
+    end
+  end
+  local seed = ec
+  for offset = 8, 230, 2 do
+    seed = nextSeed(seed)
+    local value = bit.bxor(bytes[offset + 1] + bytes[offset + 2] * 256,
+      math.floor(seed / 65536))
+    bytes[offset + 1], bytes[offset + 2] = value % 256, math.floor(value / 256) % 256
+  end
+  local encrypted = toString(bytes)
+  if not decryptRecord(encrypted) then return nil, "The encoded Gen 6 Pokémon record failed verification." end
+  return encrypted
+end
+
 function Gen6Save.adapter(id, title)
   return {
     id = id, title = title,
