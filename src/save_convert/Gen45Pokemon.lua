@@ -163,8 +163,29 @@ function Codec.transferToGen5(input)
   local mon, why = Codec.decode(input)
   if not mon then return nil, why end
   local bytes = { mon.raw:byte(1, #mon.raw) }
+  local details = { heldItem = mon.heldItem, removedMoves = {} }
   put16(bytes, 11, 0)
-  return Codec.encode(toString(bytes)), mon.heldItem
+  -- Gen 4 HMs cannot pass through the Gen 5 Transfer Lab.
+  local blocked = { [15] = true, [19] = true, [57] = true, [70] = true,
+    [127] = true, [249] = true, [250] = true, [431] = true, [432] = true }
+  local moves, pp = {}, {}
+  for slot = 1, 4 do
+    local at = 41 + (slot - 1) * 2
+    local move = bytes[at] + bytes[at + 1] * 256
+    local points = bytes[49 + slot - 1]
+    if move ~= 0 and blocked[move] then
+      details.removedMoves[#details.removedMoves + 1] = move
+    else
+      moves[#moves + 1], pp[#pp + 1] = move, points
+    end
+  end
+  for slot = 1, 4 do
+    local move, points = moves[slot] or 0, pp[slot] or 0
+    local at = 41 + (slot - 1) * 2
+    bytes[at], bytes[at + 1] = move % 256, math.floor(move / 256)
+    bytes[49 + slot - 1] = points
+  end
+  return Codec.encode(toString(bytes)), details
 end
 
 function Codec.checksumValid(plain)
