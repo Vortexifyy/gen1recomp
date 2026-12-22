@@ -215,25 +215,25 @@ function Codec.transferToGen6(input)
   end
   put32(0, oldPid) -- Encryption Constant remains the original PID.
   put16(4, 0)
-  copy(9, 8, 12) -- Species, item (cleared below), IDs, and experience.
+  copy(8, 8, 12) -- Species, item (cleared below), IDs, and experience.
   put16(10, 0) -- Gen 5 -> 6 transfer drops held items.
   dst[21] = src:byte(22) or 0 -- Ability ID.
   dst[22] = bit.band(src:byte(67) or 0, 1) ~= 0 and 2 or 0 -- Hidden ability marker.
   put32(24, transferredPid)
   dst[29] = transferredPid % 25
   dst[30] = src:byte(65) or 0 -- Fateful encounter, gender, and form.
-  copy(25, 31, 6) -- EVs.
-  copy(31, 37, 6) -- Contest stats.
+  copy(24, 30, 6) -- EVs.
+  copy(30, 36, 6) -- Contest stats.
   dst[43] = src:byte(23) or 0 -- Markings.
   dst[44] = src:byte(131) or 0 -- Pokérus.
-  copy(41, 90, 8) -- Moves.
-  copy(49, 98, 4) -- Current PP.
-  copy(53, 102, 4) -- PP Ups.
-  copy(57, 116, 4) -- IVs and egg/nickname flags.
-  copy(73, 64, 22) -- Nickname.
-  copy(105, 176, 16) -- Original Trainer name.
+  copy(40, 90, 8) -- Moves.
+  copy(48, 98, 4) -- Current PP.
+  copy(52, 102, 4) -- PP Ups.
+  copy(56, 116, 4) -- IVs and egg/nickname flags.
+  copy(72, 64, 22) -- Nickname.
+  copy(104, 176, 16) -- Original Trainer name.
   dst[203] = 70 -- Transfer resets friendship to base value.
-  copy(127, 216, 2) -- Egg location.
+  copy(126, 216, 2) -- Egg location.
   copy(128, 218, 2) -- Met location.
   dst[221] = src:byte(132) or 0 -- Ball.
   dst[222] = src:byte(133) or 0 -- Met level / OT gender.
