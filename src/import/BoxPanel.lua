@@ -117,6 +117,10 @@ local function readPC(s)
       }
       s.pcRows[#s.pcRows + 1] = row
     end
+    if #s.pcRows > 0 then
+      s.notice, s.noticeKind = ("%s: %d Pokémon loaded from the save index."):format(
+        tostring(source.title), #s.pcRows), "info"
+    end
     return
   end
   local save, why, body = s.service:read(source)
