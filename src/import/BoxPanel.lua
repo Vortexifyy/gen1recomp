@@ -978,13 +978,15 @@ local function controls(imp, s, x, y, w, m, gridW)
                 warnings[#warnings + 1] = mon.heldItem == 229
                   and "Everstone will be removed." or ("Held item #%d will be removed."):format(mon.heldItem)
               end
-              local blocked = { [15] = true, [19] = true, [57] = true, [70] = true,
-                [127] = true, [249] = true, [250] = true, [431] = true, [432] = true }
-              local removed = false
-              for _, move in ipairs(mon.moves or {}) do
-                if blocked[move] then removed = true; break end
+              if entry.generation == 4 and source.generation == 5 then
+                local blocked = { [15] = true, [19] = true, [57] = true, [70] = true,
+                  [127] = true, [249] = true, [250] = true, [431] = true, [432] = true }
+                local removed = false
+                for _, move in ipairs(mon.moves or {}) do
+                  if blocked[move] then removed = true; break end
+                end
+                if removed then warnings[#warnings + 1] = "Gen 4 HM moves that Gen 5 cannot accept will be removed." end
               end
-              if removed then warnings[#warnings + 1] = "Gen 4 HM moves that Gen 5 cannot accept will be removed." end
             end
           end
         end
