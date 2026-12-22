@@ -473,7 +473,8 @@ local function perform(imp, operation, text)
   if not called then why, ok = ok, nil end
   s._latestBackup = nil
   if not ok then
-    s.notice, s.noticeKind = tostring(why or "Box operation failed."), "error"
+    local failureNotice = tostring(why or "Box operation failed.")
+    s.notice, s.noticeKind = failureNotice, "error"
     local beforeBox, beforePC = s.service and s.service.body, s.pcBody
     if s.service then
       local recovered, err = Service.open(s.service.fs)
@@ -481,6 +482,7 @@ local function perform(imp, operation, text)
       if not recovered then s.notice = s.notice .. " " .. tostring(err) end
     end
     readPC(s)
+    s.notice, s.noticeKind = failureNotice, "error"
     if not s.service or s.service.body ~= beforeBox or s.pcBody ~= beforePC then
       Animation.release(s.animation)
       s.animation, s.animationEntry = nil, nil
@@ -489,7 +491,6 @@ local function perform(imp, operation, text)
     end
     return false
   end
-  s.notice, s.noticeKind = text, "ok"
   require("src.box.Cry").stop()
   Animation.release(s.animation)
   s.animation, s.animationEntry = nil, nil
@@ -497,6 +498,7 @@ local function perform(imp, operation, text)
   s._filteredBox, s._filteredPC, s.motionFrom, s._giftProgress = nil, nil, nil, nil
   require("src.ui.kit.Transition").clear("box")
   readPC(s)
+  s.notice, s.noticeKind = text, "ok"
   if imp.savesChanged then
     local source = s.sources[s.sourceIndex]
     if source and not source.external then
