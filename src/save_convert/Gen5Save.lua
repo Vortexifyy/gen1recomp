@@ -44,6 +44,11 @@ local function p16(bytes, offset, value)
   bytes[offset + 2] = math.floor(value / 256) % 256
 end
 
+local function p32(bytes, offset, value)
+  value = value % 4294967296
+  for i = 0, 3 do bytes[offset + i + 1] = math.floor(value / (256 ^ i)) % 256 end
+end
+
 local function replace(bytes, offset, value)
   for i = 1, #value do bytes[offset + i] = value:byte(i) end
 end
@@ -299,6 +304,10 @@ function Gen5Save.write(bytes, changes, expected)
     p16(output, base + block.mirror, crc)
   end
   if next(dirtyBoxes) or partyChanged then
+    -- Advance the edited state so it wins over its unchanged backup copy.
+    -- Without this, the two valid copies have equal counters but different data.
+    local counterOffset = base + layout.root + 0x8C
+    p32(output, counterOffset, (u32(bytes, counterOffset) + 1) % 4294967296)
     working = toString(output)
     local rootCrc = crc16(working, base + root.offset, root.length)
     p16(output, base + root.checksum, rootCrc)
