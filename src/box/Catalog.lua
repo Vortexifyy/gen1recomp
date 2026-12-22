@@ -1,6 +1,7 @@
 local CacheFs = require("src.import.CacheFs")
 local GameVersion = require("src.core.GameVersion")
 local Store = require("src.box.Store")
+local Experience = require("src.save_convert.Experience")
 
 local Catalog = {}
 local cached = {}
@@ -99,8 +100,15 @@ function Catalog.describe(version, mon)
     end
     types = unique
   end
+  local level = tonumber(mon.level)
+  local experience = tonumber(mon.experience or mon.exp or mon.expPoints)
+  if experience then
+    local derived = Experience.level(mon.species, experience)
+    if derived then level = derived end
+  end
+  if not level or level < 1 or level > 100 then level = 0 end
   local display = { name = mon.nickname or species, species = species, national = national,
-    level = mon.level or 0, types = type(types) == "table" and table.concat(types, " / ") or tostring(types),
+    level = level, types = type(types) == "table" and table.concat(types, " / ") or tostring(types),
     moves = table.concat(moves, ", "), item = item and item ~= 0 and tostring(label(data.items, item)) or "",
     shiny = shiny, egg = mon.isEgg == true }
   require("src.box.Metadata").describe(data, mon, display, def)
