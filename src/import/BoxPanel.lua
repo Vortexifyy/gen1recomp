@@ -1154,7 +1154,8 @@ local function controls(imp, s, x, y, w, m, gridW)
         for _, ref in ipairs(refs) do
           local entry = Store.at(s.service.state, ref.box, ref.slot)
           local forwardExternalRoute = entry and ((entry.generation == 4 and source.generation == 5)
-            or (entry.generation == 5 and source.generation == 6))
+            or (entry.generation == 5 and source.generation == 6)
+            or (entry.generation == 4 and source.generation == 6))
           if forwardExternalRoute and entry.external and entry.mon
               and entry.mon.recordFormat == "pk136" and type(entry.mon.recordData) == "string" then
             local raw = (entry.mon.recordData:gsub("%x%x", function(pair)
@@ -1162,7 +1163,7 @@ local function controls(imp, s, x, y, w, m, gridW)
             end))
             local mon = require("src.save_convert.Gen45Pokemon").decode(raw)
             if mon then
-              if entry.generation == 5 and source.generation == 6 then
+              if (entry.generation == 5 or entry.generation == 4) and source.generation == 6 then
                 warnings[#warnings + 1] = "Friendship will be set to 70 by this converter."
                 local evNames = { "HP", "Attack", "Defense", "Speed", "Special Attack", "Special Defense" }
                 local evValues = { mon.evs and mon.evs.hp, mon.evs and mon.evs.atk,
@@ -1186,7 +1187,7 @@ local function controls(imp, s, x, y, w, m, gridW)
                   and (raw:byte(65) or 0) > 7 then
                 warnings[#warnings + 1] = "Arceus will change to its Normal form."
               end
-              if entry.generation == 4 and source.generation == 5 then
+              if entry.generation == 4 and (source.generation == 5 or source.generation == 6) then
                 warnings[#warnings + 1] = "Friendship will reset to 70."
                 warnings[#warnings + 1] = "Met location will become Poké Transfer."
                 local blocked = { [15] = true, [19] = true, [57] = true, [70] = true,
