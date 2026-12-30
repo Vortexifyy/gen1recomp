@@ -167,7 +167,7 @@ function Panel.draw(imp, x, y, w, h, m)
     if path then
       View.btn(imp, clearX, y + math.floor((rowH - btnH) / 2), clearW, btnH,
         "save-file-clear-" .. game.id, "Clear", {
-          kind = "secondary", font = "micro",
+          kind = "ghost", font = "micro",
           action = function()
             local ok, why = SaveFiles.setPath(game.id, "")
             imp._saveFilesNotice = ok and (game.name .. " link cleared.") or tostring(why)
