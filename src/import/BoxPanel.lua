@@ -386,7 +386,7 @@ function BoxPanel.refresh(imp)
   end
   local current = s.sources[s.sourceIndex]
   local total = current and current.external
-    and (current.generation == 4 and 18 or current.generation == 5 and 24 or current.generation == 8 and 32 or 31)
+    and (current.generation == 4 and 18 or current.generation == 5 and 24 or current.generation == 8 and 32 or current.adapter == "switch_letsgo" and 40 or 31)
     or current and GameVersion.generation(current.version) == 1 and 12 or 14
   if type(s.pcBox) ~= "number" or s.pcBox < 0 or s.pcBox > total then s.pcBox = 1 end
   imp._boxState = s
