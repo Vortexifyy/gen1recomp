@@ -94,6 +94,13 @@ local function refreshHomeLevels(s)
           local ok, value = pcall(require("src.save_convert.Gen7bSave").decodeRecord, raw)
           if ok then decoded = value end
         end
+        if decoded and mon.recordFormat == "pk7b" and type(decoded.isShiny) == "boolean"
+            and mon.isShiny ~= decoded.isShiny then
+          mon.isShiny = decoded.isShiny
+          entry.display = entry.display or {}
+          entry.display.shiny = decoded.isShiny
+          changed = true
+        end
         if decoded and type(decoded.level) == "number" and decoded.level >= 1 and decoded.level <= 100
             and mon.level ~= decoded.level then
           mon.level, mon.experience = decoded.level, decoded.experience
