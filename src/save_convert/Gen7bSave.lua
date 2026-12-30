@@ -76,7 +76,7 @@ local function validSave(bytes)
   local info = BEEF + 0x14 + 9 * 8
   local blockLength, blockId = u32(bytes, info), u16(bytes, info + 4)
   local hasBlockInfo = blockLength == BLOCK_LEN and blockId == 9
-  if not hasBlockInfo and bytes:sub(info + 1, info + 8) ~= string.rep("\\0", 8) then
+  if not hasBlockInfo and bytes:sub(info + 1, info + 8) ~= string.rep(string.char(0), 8) then
     return nil, "The Let's Go Pokémon storage block table entry is invalid."
   end
   if hasBlockInfo and crc16NoInvert(bytes, DATA, BLOCK_LEN) ~= u16(bytes, info + 6) then
