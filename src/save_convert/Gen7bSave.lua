@@ -74,15 +74,17 @@ local function validSave(bytes)
   -- Validate the storage block table entry and CRC below rather than relying
   -- only on the textual BEEF marker.
   local info = BEEF + 0x14 + 9 * 8
-  if u32(bytes, info) ~= BLOCK_LEN or u16(bytes, info + 4) ~= 9 then
-    return nil, "The Let's Go Pokémon storage block is missing or unsupported."
+  local blockLength, blockId = u32(bytes, info), u16(bytes, info + 4)
+  local hasBlockInfo = blockLength == BLOCK_LEN and blockId == 9
+  if not hasBlockInfo and bytes:sub(info + 1, info + 8) ~= string.rep("\\0", 8) then
+    return nil, "The Let's Go Pokémon storage block table entry is invalid."
   end
-  if crc16NoInvert(bytes, DATA, BLOCK_LEN) ~= u16(bytes, info + 6) then
+  if hasBlockInfo and crc16NoInvert(bytes, DATA, BLOCK_LEN) ~= u16(bytes, info + 6) then
     return nil, "The Let's Go Pokémon storage checksum is invalid."
   end
   local count = u16(bytes, HEADER + 14)
   if not count or count > MAX_SLOTS then return nil, "The Let's Go Pokémon list count is invalid." end
-  return true
+  return true, hasBlockInfo
 end
 
 local function decodeRecord(raw)
@@ -137,6 +139,9 @@ function Gen7bSave.read(bytes)
   for index = 0, count - 1 do
     local raw = bytes:sub(DATA + index * SLOT_SIZE + 1, DATA + (index + 1) * SLOT_SIZE)
     local mon = decodeRecord(raw)
+    if not mon then
+      return nil, ("Let's Go Pokémon record %d failed its checksum."):format(index + 1)
+    end
     if mon then
       mon.recordData, mon.recordFormat = toHex(raw), "pk7b"
       local partySlot = party[index]
@@ -249,7 +254,9 @@ function Gen7bSave.write(bytes, changes)
   end
 
   local info = BEEF + 0x14 + 9 * 8
-  out = replace(out, info + 6, p16(crc16NoInvert(out, DATA, BLOCK_LEN)))
+  if u32(out, info) == BLOCK_LEN and u16(out, info + 4) == 9 then
+    out = replace(out, info + 6, p16(crc16NoInvert(out, DATA, BLOCK_LEN)))
+  end
   local checked, checkWhy = Gen7bSave.read(out)
   if not checked then return nil, "The staged Let's Go save failed verification: " .. tostring(checkWhy) end
   return out
