@@ -15,7 +15,7 @@ local PAL = Theme.PAL
 local BoxPanel = {}
 local pumpExternalSprites
 local refreshExternalIndex
-local WRITABLE_EXTERNAL = { switch_swsh = true, nds_dp = true, nds_pt = true, nds_hgss = true, nds_bw = true, nds_b2w2 = true, ['3ds_oras'] = true }
+local WRITABLE_EXTERNAL = { switch_swsh = true, nds_dp = true, nds_pt = true, nds_hgss = true, nds_bw = true, nds_b2w2 = true, ['3ds_oras'] = true, switch_letsgo = true }
 local function isWritableExternal(source)
   return source and source.external and WRITABLE_EXTERNAL[source.adapter] == true
 end
@@ -36,6 +36,8 @@ local function externalRecordLevel(mon)
     decoder = require("src.save_convert.Gen6Save").decodeRecord
   elseif raw and mon.recordFormat == "pk8" then
     decoder = require("src.save_convert.Gen8Save").decodeRecord
+  elseif raw and mon.recordFormat == "pk7b" then
+    decoder = require("src.save_convert.Gen7bSave").decodeRecord
   end
   if decoder then
     local ok, decoded = pcall(decoder, raw)
@@ -87,6 +89,9 @@ local function refreshHomeLevels(s)
           if ok then decoded = value end
         elseif raw and mon.recordFormat == "pk8" then
           local ok, value = pcall(require("src.save_convert.Gen8Save").decodeRecord, raw)
+          if ok then decoded = value end
+        elseif raw and mon.recordFormat == "pk7b" then
+          local ok, value = pcall(require("src.save_convert.Gen7bSave").decodeRecord, raw)
           if ok then decoded = value end
         end
         if decoded and type(decoded.level) == "number" and decoded.level >= 1 and decoded.level <= 100
@@ -557,7 +562,7 @@ local function rowsForPC(s)
   if s.query == "" then
     local source = s.sources[s.sourceIndex]
     local generation = source and (source.generation or GameVersion.generation(source.version))
-    local capacity = s.pcBox == 0 and 6 or source and (generation == 3 or source.external) and 30 or 20
+    local capacity = s.pcBox == 0 and 6 or source and source.adapter == "switch_letsgo" and 25 or source and (generation == 3 or source.external) and 30 or 20
     for i = 1, capacity do
       local ref = { where = s.pcBox == 0 and "party" or "box", box = s.pcBox, index = i }
       ref.key = Records.key(ref)
@@ -971,7 +976,7 @@ local function changeBox(imp, s, delta)
   if s.view == "pc" then
     local source = s.sources[s.sourceIndex]
     local total = source and source.external
-      and (source.generation == 4 and 18 or source.generation == 5 and 24 or source.generation == 8 and 32 or 31)
+      and (source.generation == 4 and 18 or source.generation == 5 and 24 or source.generation == 8 and 32 or source.adapter == "switch_letsgo" and 40 or 31)
       or source and GameVersion.generation(source.version) == 1 and 12 or 14
     UI.change(imp, s, "pcBox", (s.pcBox + delta) % (total + 1), delta); s.pagePC = 1
   else
