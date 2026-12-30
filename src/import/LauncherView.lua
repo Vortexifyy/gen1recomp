@@ -1669,7 +1669,7 @@ local function overlayBeta(tx, ty, w, tabH, m)
 end
 
 local TAB_ICONS = { box = "package", mods = "puzzle", online = "globe",
-  skins = "paintbrush", pokedex = "book-open", ds = "database", ["3ds"] = "database", switch = "gamepad-2" }
+  skins = "paintbrush", pokedex = "book-open", ds = "folder-open", ["3ds"] = "folder-open", switch = "gamepad-2" }
 local TAB_LABELS = { box = "BOX", mods = "MODS", online = "ONLINE",
   skins = "SKINS", pokedex = "POKÉDEX", ds = "DS", ["3ds"] = "3DS", switch = "SWITCH" }
 for _, t in ipairs(HEADER_TABS) do
