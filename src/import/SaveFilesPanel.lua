@@ -72,12 +72,13 @@ function Panel.draw(imp, x, y, w, h, m)
     local clearW = path and math.floor(62 * scale) or 0
     local scanW = path and game.adapter and math.floor(98 * scale) or 0
     local importW = path and game.native and math.floor(98 * scale) or 0
+    local writeW = path and game.native and math.floor(98 * scale) or 0
     local chooseW = math.floor(112 * scale)
-    local gapCount = (path and 1 or 0) + (scanW > 0 and 1 or 0) + (importW > 0 and 1 or 0)
     local right = x + w - math.floor(8 * scale)
     local clearX = right - clearW
     local scanX = clearX - (clearW > 0 and gap or 0) - scanW
-    local importX = scanX - (scanW > 0 and gap or 0) - importW
+    local writeX = scanX - (scanW > 0 and gap or 0) - writeW
+    local importX = writeX - (writeW > 0 and gap or 0) - importW
     local chooseX = importX - (importW > 0 and gap or 0) - chooseW
     if not path then chooseX = right - chooseW end
     local textW = math.max(64, chooseX - x - math.floor(18 * scale))
@@ -125,6 +126,22 @@ function Panel.draw(imp, x, y, w, h, m)
               imp._saveFilesNotice = "This save has extra footer data. Use the game's Save Files card to confirm import."
             else
               imp._saveFilesNotice = tostring(result or "The save could not be imported.")
+            end
+          end,
+        })
+    end
+
+    if game.native and path then
+      View.btn(imp, writeX, y + math.floor((rowH - btnH) / 2), writeW, btnH,
+        "save-file-write-" .. game.id, "Write back", {
+          kind = "accent", font = "micro",
+          action = function()
+            local ok, result, note, backup = require("src.import.SaveFileIO")
+              .exportActiveSlotToPath(game.id, path)
+            if ok then
+              imp._saveFilesNotice = "Active " .. game.name .. " save written back. Backup: " .. tostring(backup)
+            else
+              imp._saveFilesNotice = tostring(result or "Could not write back to the linked save.")
             end
           end,
         })
