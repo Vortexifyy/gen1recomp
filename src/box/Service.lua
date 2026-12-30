@@ -257,7 +257,7 @@ function Service:withdraw(source, refs, pcBox, repair)
     local writable = source.adapter == "switch_swsh" or source.adapter == "3ds_oras"
       or source.adapter == "nds_dp" or source.adapter == "nds_pt" or source.adapter == "nds_hgss"
       or source.adapter == "nds_bw" or source.adapter == "nds_b2w2"
-      or source.adapter == "switch_letsgo" or source.adapter == "switch_letsgo"
+      or source.adapter == "switch_letsgo"
     if not writable then
       return nil, "This external save is still read-only for transfers."
     end
