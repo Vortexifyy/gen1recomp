@@ -39,7 +39,7 @@ SaveFiles.GAMES = {
   { id="legends_arceus", name="Pokémon Legends: Arceus", generation=8, adapter="switch_legends_arceus" },
   { id="scarlet", name="Pokémon Scarlet", generation=9, adapter="switch_scarlet_violet" },
   { id="violet", name="Pokémon Violet", generation=9, adapter="switch_scarlet_violet" },
-  { id="legends_za", name="Pokémon Legends: Z-A", generation=9 },
+  { id="legends_za", name="Pokémon Legends: Z-A", generation=9, adapter="switch_legends_za" },
 }
 
 local FILE = "save-files/linked-saves.tsv"
