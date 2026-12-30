@@ -58,6 +58,7 @@ function Panel.draw(imp, x, y, w, h, m)
           local game = SaveFiles.get(gameId)
           if game and game.adapter then
             local scanned, count = SaveFiles.scan(gameId)
+            if scanned then imp._boxState = nil end
             imp._saveFilesNotice = scanned
               and (("%s linked and scanned: %d Pokémon found."):format(game.name, count or 0))
               or ("File linked, but scan failed: " .. tostring(count))
@@ -130,6 +131,7 @@ function Panel.draw(imp, x, y, w, h, m)
           kind = "accent", font = "small",
           action = function()
             local ok, result = SaveFiles.scan(game.id)
+            if ok then imp._boxState = nil end
             imp._saveFilesNotice = ok
               and (("%s scan complete: %d Pokémon listed. Open Boxes to move them."):format(game.name, result or 0))
               or tostring(result)
