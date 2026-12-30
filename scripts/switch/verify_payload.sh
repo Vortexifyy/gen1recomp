@@ -17,6 +17,21 @@ SELF_TEST=0
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
 say()  { printf 'verify_payload: %s\n' "$*"; }
 
+zip_list() {
+  local archive="$1"
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -Z1 "$archive"
+  elif command -v py >/dev/null 2>&1; then
+    py -3 -c 'import sys, zipfile; print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "$archive"
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import sys, zipfile; print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "$archive"
+  elif command -v python >/dev/null 2>&1; then
+    python -c 'import sys, zipfile; print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "$archive"
+  else
+    fail "unzip is unavailable and no Python 3 launcher was found"
+  fi
+}
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --self-test) SELF_TEST=1; shift ;;
@@ -41,7 +56,7 @@ verify_love() {
   listing="$(mktemp "${TMPDIR:-/tmp}/love-listing.XXXXXX")"
 
   [ -f "$love" ] || { rm -f "$listing"; fail "missing love archive: $love"; }
-  unzip -Z1 "$love" > "$listing"
+  zip_list "$love" > "$listing"
 
   if grep -Eq '^(data|assets)/generated/|/(data|assets)/generated/' "$listing"; then
     rm -f "$listing"
