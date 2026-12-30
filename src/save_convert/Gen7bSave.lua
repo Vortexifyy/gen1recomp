@@ -116,7 +116,7 @@ local function decodeRecord(raw)
   if checksum ~= sum or species < 1 or species > 809 then return nil end
   local tid, sid = bytes[13] + bytes[14] * 256, bytes[15] + bytes[16] * 256
   local experience = bytes[17] + bytes[18] * 256 + bytes[19] * 65536 + bytes[20] * 16777216
-  local otPid = bytes[0x1D] + bytes[0x1E] * 256 + bytes[0x1F] * 65536 + bytes[0x20] * 16777216
+  local otPid = bytes[0x19] + bytes[0x1A] * 256 + bytes[0x1B] * 65536 + bytes[0x1C] * 16777216
   local shinyXor = bit.bxor(tid, sid, bit.band(otPid, 0xFFFF), bit.rshift(otPid, 16))
   return { species = species, experience = experience,
     level = Experience.level(species, experience), isShiny = shinyXor < 16 }
