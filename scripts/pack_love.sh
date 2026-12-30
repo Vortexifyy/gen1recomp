@@ -53,7 +53,7 @@ zip_list() {
   if command -v unzip >/dev/null 2>&1; then
     unzip -Z1 "$archive"
   else
-    run_python -c 'import sys, zipfile; print("\\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "$archive"
+    run_python -c 'import sys, zipfile; print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "$archive"
   fi
 }
 
@@ -112,7 +112,7 @@ if [ -n "$VERSION" ]; then
   version_re="$(printf '%s' "$VERSION" | sed 's/\./\\./g')"
   stamp_content="$(zip_print "$output_abs" src/core/Version.lua)" \
     || fail "could not read the stamped version from game.love"
-  printf '%s\\n' "$stamp_content" \
+  printf '%s\n' "$stamp_content" \
     | grep -Eq "engine[[:space:]]*=[[:space:]]*\"$version_re\"" \
     || fail "version stamp failed: game.love does not report engine $VERSION"
   say "stamped engine version: $VERSION"
