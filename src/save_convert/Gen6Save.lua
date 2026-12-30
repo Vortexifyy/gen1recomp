@@ -5,9 +5,12 @@ local bit = require("bit")
 local Gen6Save = {}
 local Experience = require("src.save_convert.Experience")
 
-local SAVE_SIZE = 0x76000
-local PARTY_BASE, PARTY_SIZE, PARTY_STRIDE = 0x14200, 6, 260
-local BOX_BASE, BOX_COUNT, BOX_SLOTS, BOX_STRIDE = 0x33000, 31, 30, 30 * 232
+local LAYOUTS = {
+  xy = { size = 0x65600, partyBase = 0x14200, boxBase = 0x22600, boxBlock = 53, title = "X / Y" },
+  oras = { size = 0x76000, partyBase = 0x14200, boxBase = 0x33000, boxBlock = 56, title = "Omega Ruby / Alpha Sapphire" },
+}
+local PARTY_SIZE, PARTY_STRIDE = 6, 260
+local BOX_COUNT, BOX_SLOTS, BOX_STRIDE = 31, 30, 30 * 232
 
 local ORDERS = {
   {0,1,2,3}, {0,1,3,2}, {0,2,1,3}, {0,3,1,2},
@@ -145,19 +148,21 @@ local function validBlock(bytes, blockId, offset, length)
   return crc16(bytes, offset, length) == u16(bytes, info + 6)
 end
 
-function Gen6Save.read(bytes)
-  if type(bytes) ~= "string" or #bytes ~= SAVE_SIZE then
-    return nil, "Omega Ruby / Alpha Sapphire support expects a 0x76000 decrypted save."
+function Gen6Save.read(bytes, variant)
+  local layout = LAYOUTS[variant or "oras"]
+  if type(bytes) ~= "string" or not layout or #bytes ~= layout.size then
+    return nil, "This Gen 6 adapter received an unsupported save size or game profile."
   end
+  local PARTY_BASE, BOX_BASE = layout.partyBase, layout.boxBase
   local infoBase = #bytes - 0x200
   if bytes:sub(infoBase + 0x11, infoBase + 0x14) ~= "FEEB" then
     return nil, "No Gen 6 BEEF block table found; this may be encrypted or unsupported."
   end
   if not validBlock(bytes, 18, PARTY_BASE, 0x61C) then
-    return nil, "The ORAS party block checksum is invalid."
+    return nil, ("The %s party block checksum is invalid."):format(layout.title)
   end
-  if not validBlock(bytes, 56, BOX_BASE, 0x34AD0) then
-    return nil, "The ORAS storage block checksum is invalid."
+  if not validBlock(bytes, layout.boxBlock, BOX_BASE, 0x34AD0) then
+    return nil, ("The %s storage block checksum is invalid."):format(layout.title)
   end
 
   local records = {}
@@ -185,15 +190,17 @@ function Gen6Save.read(bytes)
     end
   end
   return {
-    generation = 6, title = "Omega Ruby / Alpha Sapphire", records = records,
-    warnings = {}, readOnly = true,
+    generation = 6, title = layout.title, records = records,
+    warnings = {},
   }
 end
 
-function Gen6Save.write(bytes, changes)
-  local valid, why = Gen6Save.read(bytes)
+function Gen6Save.write(bytes, changes, variant)
+  local layout = LAYOUTS[variant or "oras"]
+  local valid, why = Gen6Save.read(bytes, variant)
   if not valid then return nil, why end
-  if type(changes) ~= "table" then return nil, "ORAS save changes are missing." end
+  if type(changes) ~= "table" then return nil, "Gen 6 save changes are missing." end
+  local PARTY_BASE, BOX_BASE = layout.partyBase, layout.boxBase
   local output = byteTable(bytes)
   local boxData, partyData = output, output
   local partyCountOffset = PARTY_BASE + PARTY_SIZE * PARTY_STRIDE
@@ -208,19 +215,19 @@ function Gen6Save.write(bytes, changes)
   for _, item in ipairs(removals) do
     local loc = item.location or item
     local raw = fromHex(item.recordData or item.record_data or "")
-    if not raw then return nil, "A selected ORAS Pokémon has invalid record data." end
+    if not raw then return nil, "A selected Gen 6 Pokémon has invalid record data." end
     if loc.kind == "box" and type(loc.box) == "number" and type(loc.slot) == "number"
         and loc.box >= 1 and loc.box <= BOX_COUNT and loc.slot >= 1 and loc.slot <= BOX_SLOTS then
       local offset = BOX_BASE + ((loc.box - 1) * BOX_SLOTS + loc.slot - 1) * 232
       if bytes:sub(offset + 1, offset + 232) ~= raw then
-        return nil, "That Pokémon changed in the ORAS save. Reload before moving it."
+        return nil, ("That Pokémon changed in the %s save. Reload before moving it."):format(layout.title)
       end
-      replace(boxData, offset, string.rep("\\0", 232))
+      replace(boxData, offset, string.rep(string.char(0), 232))
     elseif loc.kind == "party" and type(loc.slot) == "number"
         and loc.slot >= 1 and loc.slot <= partyCount then
       local offset = PARTY_BASE + (loc.slot - 1) * PARTY_STRIDE
       if bytes:sub(offset + 1, offset + 232) ~= raw then
-        return nil, "That party Pokémon changed in the ORAS save. Reload before moving it."
+        return nil, ("That party Pokémon changed in the %s save. Reload before moving it."):format(layout.title)
       end
       for slot = loc.slot - 1, partyCount - 2 do
         local sourceOffset = PARTY_BASE + (slot + 1) * PARTY_STRIDE
@@ -228,24 +235,24 @@ function Gen6Save.write(bytes, changes)
         replace(partyData, targetOffset, tableSlice(partyData, sourceOffset, PARTY_STRIDE))
       end
       local lastOffset = PARTY_BASE + (partyCount - 1) * PARTY_STRIDE
-      replace(partyData, lastOffset, string.rep("\\0", PARTY_STRIDE))
+      replace(partyData, lastOffset, string.rep(string.char(0), PARTY_STRIDE))
       partyCount = partyCount - 1
       partyData[partyCountOffset + 1] = partyCount
     else
-      return nil, "Choose a valid ORAS PC or party location."
+      return nil, ("Choose a valid %s PC or party location."):format(layout.title)
     end
   end
   for _, item in ipairs(changes.insert or {}) do
     local raw = fromHex(item.recordData or item.record_data or "")
     if not raw or not decryptRecord(raw) then
-      return nil, "Only valid Gen 6 Pokémon records can be moved into ORAS."
+      return nil, ("Only valid Gen 6 Pokémon records can be moved into %s."):format(layout.title)
     end
     local loc = item.location or {}
     if loc.kind == "party" then
-      return nil, "Move Pokémon into an ORAS PC box; party placement is not supported yet."
+      return nil, ("Move Pokémon into a %s PC box; party placement is not supported yet."):format(layout.title)
     end
     local target = type(loc.box) == "number" and loc.box or nil
-    if target and (target < 1 or target > BOX_COUNT) then return nil, "Choose a valid ORAS box." end
+    if target and (target < 1 or target > BOX_COUNT) then return nil, ("Choose a valid %s box."):format(layout.title) end
     local first = target and ((target - 1) * BOX_SLOTS) or 0
     local last = target and first + BOX_SLOTS - 1 or BOX_COUNT * BOX_SLOTS - 1
     local free
@@ -253,19 +260,19 @@ function Gen6Save.write(bytes, changes)
       local offset = BOX_BASE + slot * 232
       if not decryptRecord(tableSlice(boxData, offset, 232)) then free = offset; break end
     end
-    if not free then return nil, target and "The selected ORAS box is full." or "ORAS storage is full." end
+    if not free then return nil, target and ("The selected %s box is full."):format(layout.title) or (layout.title .. " storage is full.") end
     replace(boxData, free, raw)
   end
   local partyInfo = #bytes - 0x200 + 0x14 + 18 * 8
-  local boxInfo = #bytes - 0x200 + 0x14 + 56 * 8
+  local boxInfo = #bytes - 0x200 + 0x14 + layout.boxBlock * 8
   local out = toString(output)
   local partyCrc = crc16(out, PARTY_BASE, 0x61C)
   local boxCrc = crc16(out, BOX_BASE, 0x34AD0)
   p16(output, partyInfo + 6, partyCrc)
   p16(output, boxInfo + 6, boxCrc)
   out = toString(output)
-  local checked, checkWhy = Gen6Save.read(out)
-  if not checked then return nil, "The staged ORAS save failed verification: " .. tostring(checkWhy) end
+  local checked, checkWhy = Gen6Save.read(out, variant)
+  if not checked then return nil, ("The staged %s save failed verification: "):format(layout.title) .. tostring(checkWhy) end
   return out
 end
 
@@ -309,14 +316,14 @@ function Gen6Save.encodeRecord(plain)
   return encrypted
 end
 
-function Gen6Save.adapter(id, title)
+function Gen6Save.adapter(id, title, variant)
   return {
     id = id, title = title,
     identify = function(bytes)
-      return Gen6Save.read(bytes) and 1 or false
+      return Gen6Save.read(bytes, variant) and 1 or false
     end,
-    read = Gen6Save.read,
-    write = Gen6Save.write,
+    read = function(bytes) return Gen6Save.read(bytes, variant) end,
+    write = function(bytes, changes) return Gen6Save.write(bytes, changes, variant) end,
   }
 end
 
