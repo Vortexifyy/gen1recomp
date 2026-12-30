@@ -16,6 +16,7 @@ function ExternalAdapters.install(registry)
   local Gen7Save = require("src.save_convert.Gen7Save")
   local Gen8BDSP = require("src.save_convert.Gen8BDSP")
   local Gen8LA = require("src.save_convert.Gen8LA")
+  local Gen9SV = require("src.save_convert.Gen9SV")
   local adapters = {
     Gen4Save.adapter("nds_dp", "Diamond / Pearl save", "dp"),
     Gen4Save.adapter("nds_pt", "Platinum save", "pt"),
@@ -28,6 +29,7 @@ function ExternalAdapters.install(registry)
     Gen7Save.adapter("3ds_usum", "Ultra Sun / Ultra Moon save", "usum"),
     Gen8BDSP.adapter("switch_bdsp", "Brilliant Diamond / Shining Pearl save"),
     Gen8LA.adapter("switch_legends_arceus", "Legends: Arceus save"),
+    Gen9SV.adapter("switch_scarlet_violet", "Scarlet / Violet save"),
     { id = "switch_swsh", title = "Pokémon Sword / Shield save",
       identify = function(bytes) return Gen8Save.read(bytes) and 1 or false end,
       read = Gen8Save.read, write = Gen8Save.write },
