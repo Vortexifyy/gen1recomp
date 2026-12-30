@@ -71,8 +71,8 @@ local function validSave(bytes)
   if type(bytes) ~= "string" or #bytes ~= SAVE_SIZE then
     return nil, "Expected a decrypted 1 MiB Pokémon Let's Go save file."
   end
-  -- Validate the actual storage block table entry and CRC below. Some
-  -- recomp save exports do not preserve the optional textual BEEF marker.
+  -- Validate the storage block table entry and CRC below rather than relying
+  -- only on the textual BEEF marker.
   local info = BEEF + 0x14 + 9 * 8
   if u32(bytes, info) ~= BLOCK_LEN or u16(bytes, info + 4) ~= 9 then
     return nil, "The Let's Go Pokémon storage block is missing or unsupported."
