@@ -86,6 +86,10 @@ function Panel.draw(imp, x, y, w, h, m)
     text(x + math.floor(10 * scale), y + math.floor(43 * scale),
       shownPath(path, math.max(12, math.floor(textW / (7 * scale)))),
       path and PAL.text or PAL.muted, "small")
+    local hint = game.adapter and "Direct scan and Box transfer supported"
+      or game.native and "Gen 1-3 import and backed-up write-back supported"
+      or "Linked path saved; direct transfer adapter not available yet"
+    text(x + math.floor(10 * scale), y + math.floor(64 * scale), hint, PAL.muted, "micro")
 
     View.btn(imp, chooseX, y + math.floor((rowH - btnH) / 2), chooseW, btnH,
       "save-file-choose-" .. game.id, path and "Change file" or "Choose file", {
@@ -116,15 +120,21 @@ function Panel.draw(imp, x, y, w, h, m)
 
     if game.native and path then
       View.btn(imp, importX, y + math.floor((rowH - btnH) / 2), importW, btnH,
-        "save-file-import-" .. game.id, "Import", {
+        "save-file-import-" .. game.id,
+        imp._saveFilesConfirmImport == game.id and "Confirm import" or "Import", {
           kind = "accent", font = "small",
           action = function()
-            local ok, result, detail = require("src.import.SaveFileIO").importToSlot(path, game.id)
+            local confirm = imp._saveFilesConfirmImport == game.id
+            local ok, result, detail = require("src.import.SaveFileIO")
+              .importToSlot(path, game.id, confirm)
             if ok then
+              imp._saveFilesConfirmImport = nil
               imp._saveFilesNotice = game.name .. " imported into a G1R save slot. Open Boxes to move Pokémon."
             elseif detail and detail.needsConfirm then
-              imp._saveFilesNotice = "This save has extra footer data. Use the game's Save Files card to confirm import."
+              imp._saveFilesConfirmImport = game.id
+              imp._saveFilesNotice = "Confirm import to discard the extra save footer; a G1R slot will be created."
             else
+              imp._saveFilesConfirmImport = nil
               imp._saveFilesNotice = tostring(result or "The save could not be imported.")
             end
           end,
