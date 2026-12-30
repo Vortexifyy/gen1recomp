@@ -168,6 +168,17 @@ function Gen7bSave.write(bytes, changes)
         and loc.box >= 1 and loc.box <= 40 and loc.slot >= 1 and loc.slot <= 25 then
       return (loc.box - 1) * 25 + loc.slot - 1
     elseif loc.kind == "party" and type(loc.slot) == "number" and loc.slot >= 1 and loc.slot <= 6 then
+      local raw = fromHex(item.recordData or item.record_data or "")
+      local count = u16(image, HEADER + 14)
+      if raw and count then
+        for slot = 1, 6 do
+          local pointer = u16(image, HEADER + (slot - 1) * 2)
+          if pointer < count
+              and image:sub(DATA + pointer * SLOT_SIZE + 1, DATA + (pointer + 1) * SLOT_SIZE) == raw then
+            return pointer
+          end
+        end
+      end
       return u16(image, HEADER + (loc.slot - 1) * 2)
     end
   end
@@ -187,7 +198,7 @@ function Gen7bSave.write(bytes, changes)
       if pointers[slot] == index then removedPartySlot = slot; break end
     end
     local loc = item.location or {}
-    if loc.kind == "party" and removedPartySlot ~= loc.slot then
+    if loc.kind == "party" and not removedPartySlot then
       return nil, "The selected Let's Go party Pokémon moved. Rescan the save."
     end
     if loc.kind == "box" and removedPartySlot then
