@@ -37,8 +37,8 @@ SaveFiles.GAMES = {
   { id="brilliantdiamond", name="Pokémon Brilliant Diamond", generation=8, adapter="switch_bdsp" },
   { id="shiningpearl", name="Pokémon Shining Pearl", generation=8, adapter="switch_bdsp" },
   { id="legends_arceus", name="Pokémon Legends: Arceus", generation=8, adapter="switch_legends_arceus" },
-  { id="scarlet", name="Pokémon Scarlet", generation=9 },
-  { id="violet", name="Pokémon Violet", generation=9 },
+  { id="scarlet", name="Pokémon Scarlet", generation=9, adapter="switch_scarlet_violet" },
+  { id="violet", name="Pokémon Violet", generation=9, adapter="switch_scarlet_violet" },
   { id="legends_za", name="Pokémon Legends: Z-A", generation=9 },
 }
 
