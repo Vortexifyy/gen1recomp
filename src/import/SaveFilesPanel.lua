@@ -54,7 +54,19 @@ function Panel.draw(imp, x, y, w, h, m)
       output = tostring(output or ""):gsub("^%s+", ""):gsub("%s+$", "")
       if output ~= "" then
         local ok, why = SaveFiles.setPath(gameId, output)
-        imp._saveFilesNotice = ok and "Save file linked." or tostring(why)
+        if ok then
+          local game = SaveFiles.get(gameId)
+          if game and game.adapter then
+            local scanned, count = SaveFiles.scan(gameId)
+            imp._saveFilesNotice = scanned
+              and (("%s linked and scanned: %d Pokémon found."):format(game.name, count or 0))
+              or ("File linked, but scan failed: " .. tostring(count))
+          else
+            imp._saveFilesNotice = "Save file linked. Direct scanning is not available for this game yet."
+          end
+        else
+          imp._saveFilesNotice = tostring(why)
+        end
       elseif err then
         imp._saveFilesNotice = "File picker failed: " .. tostring(err)
       else
