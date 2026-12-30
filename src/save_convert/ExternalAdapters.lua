@@ -1,4 +1,4 @@
--- ExternalAdapters -- installs DS, ORAS, and Sword/Shield save readers/writers
+-- ExternalAdapters -- installs mainline DS, 3DS, and Switch save readers/writers
 -- in the external save registry. Existing Gen 1-3 save conversion is unchanged.
 
 local ExternalAdapters = {}
