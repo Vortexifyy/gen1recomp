@@ -374,6 +374,74 @@ function SaveFileIO.exportActiveSlot(version)
   return true, rel, exportNote
 end
 
+-- Write the active Gen 1-3 G1R slot back to a linked cartridge save.
+-- The original bytes are preserved in a uniquely named backup before the target
+-- is changed, and the completed write is read back for verification.
+local function readNativeFile(path)
+  local file, why = SaveData.openNative(path, "rb")
+  if not file then return nil, why end
+  local ok, bytes = pcall(file.read, file, "*a")
+  pcall(file.close, file)
+  if not ok or type(bytes) ~= "string" then return nil, "could not read the file" end
+  return bytes
+end
+
+local function writeNativeFile(path, bytes)
+  local file, why = SaveData.openNative(path, "wb")
+  if not file then return nil, why end
+  local ok, err = pcall(function()
+    local wrote, writeErr = file:write(bytes)
+    if not wrote then error(writeErr or "write failed") end
+    if type(file.flush) == "function" then
+      local flushed, flushErr = file:flush()
+      if flushed == nil then error(flushErr or "flush failed") end
+    end
+  end)
+  local closed, closeErr = pcall(file.close, file)
+  if not ok then return nil, tostring(err) end
+  if not closed then return nil, tostring(closeErr) end
+  return true
+end
+
+function SaveFileIO.exportActiveSlotToPath(version, path)
+  version = version or GameVersion.get()
+  if type(path) ~= "string" or path == "" then return false, "Choose a linked save file." end
+  if not GameVersion.VERSIONS[version] or GameVersion.generation(version) > 3 then
+    return false, "Direct save writing is not available for this game yet."
+  end
+  local original, readWhy = readNativeFile(path)
+  if not original then return false, "Could not read the linked save before writing: " .. tostring(readWhy) end
+
+  local ok, generatedPath, exportNote = SaveFileIO.exportActiveSlot(version)
+  if not ok then return false, generatedPath end
+  local bytes, exportReadWhy = readNativeFile(generatedPath)
+  if not bytes then return false, "Could not read the generated save: " .. tostring(exportReadWhy) end
+
+  local stamp = os.date("%Y%m%d-%H%M%S")
+  local backupPath = path .. ".g1r-" .. stamp .. ".bak"
+  local suffix = 1
+  while SaveData.statNative and SaveData.statNative(backupPath) do
+    backupPath = path .. ".g1r-" .. stamp .. "-" .. suffix .. ".bak"
+    suffix = suffix + 1
+  end
+  local backedUp, backupWhy = writeNativeFile(backupPath, original)
+  if not backedUp then return false, "Could not create a backup of the linked save: " .. tostring(backupWhy) end
+  if readNativeFile(backupPath) ~= original then
+    return false, "The linked save backup could not be verified: " .. backupPath
+  end
+
+  local wrote, writeWhy = writeNativeFile(path, bytes)
+  if not wrote or readNativeFile(path) ~= bytes then
+    local restored, restoreWhy = writeNativeFile(path, original)
+    if not restored or readNativeFile(path) ~= original then
+      return false, "The write failed and the original could not be restored. Backup: "
+        .. backupPath .. " (" .. tostring(restoreWhy or writeWhy) .. ")"
+    end
+    return false, "The linked save write failed; the original was restored. Backup: " .. backupPath
+  end
+  return true, path, exportNote, backupPath
+end
+
 -- Copy the original serialized source rather than decoding and re-encoding it.
 -- readSlotSource also recovers a valid backup when the primary file is damaged.
 function SaveFileIO.exportLuaSlot(version, slotId, cartId)
