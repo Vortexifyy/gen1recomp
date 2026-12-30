@@ -1649,7 +1649,9 @@ local HEADER_TABS = {
   { id = "online", key = "tab-online", glyph = true, beta = true },
   { id = "skins",  key = "tab-skins", glyph = true, beta = true },
   { id = "pokedex", key = "tab-pokedex" },
-  { id = "save-files", key = "tab-save-files" },
+  { id = "ds", key = "tab-ds" },
+  { id = "3ds", key = "tab-3ds" },
+  { id = "switch", key = "tab-switch" },
 }
 
 LauncherView.HEADER_TABS = HEADER_TABS
@@ -1667,9 +1669,9 @@ local function overlayBeta(tx, ty, w, tabH, m)
 end
 
 local TAB_ICONS = { box = "package", mods = "puzzle", online = "globe",
-  skins = "paintbrush", pokedex = "book-open", ["save-files"] = "folder-open" }
+  skins = "paintbrush", pokedex = "book-open", ds = "database", ["3ds"] = "database", switch = "gamepad-2" }
 local TAB_LABELS = { box = "BOX", mods = "MODS", online = "ONLINE",
-  skins = "SKINS", pokedex = "POKÉDEX", ["save-files"] = "SAVE FILES" }
+  skins = "SKINS", pokedex = "POKÉDEX", ds = "DS", ["3ds"] = "3DS", switch = "SWITCH" }
 for _, t in ipairs(HEADER_TABS) do
   t.opts = { face = "tab", font = "tab", icon = TAB_ICONS[t.id], iconScale = t.id == "box" and 1.15 or nil }
 end
@@ -7012,7 +7014,7 @@ local function buildTabPanel(imp, x, y, w, availH, budgetH, m)
       .buildOnlinePanel(imp, x, y, w, budgetH, m)
   elseif imp.tab == "pokedex" then
     return require("src.import.PokedexPanel").draw(imp, x, y, w, budgetH, m)
-  elseif imp.tab == "save-files" then
+  elseif imp.tab == "ds" or imp.tab == "3ds" or imp.tab == "switch" then
     return require("src.import.SaveFilesPanel").draw(imp, x, y, w, budgetH, m)
   end
   return buildGamePanel(imp, x, y, w, availH, m, imp.tab, budgetH)
