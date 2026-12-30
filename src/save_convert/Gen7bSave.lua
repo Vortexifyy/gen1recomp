@@ -226,10 +226,21 @@ function Gen7bSave.write(bytes, changes)
   for _, item in ipairs(changes.insert or {}) do
     local raw = fromHex(item.recordData or item.record_data or "")
     if not raw or not decodeRecord(raw) then return nil, "Only valid Let's Go Gen 7 Pokémon records can move into this save." end
-    if (item.location or {}).kind == "party" then
+    local location = item.location or {}
+    if location.kind == "party" then
       return nil, "Move Pokémon into the Let's Go PC; party placement is not supported."
     end
     if count >= MAX_SLOTS then return nil, "Let's Go storage is full." end
+    if location.box ~= nil then
+      if type(location.box) ~= "number" or location.box < 1 or location.box > 40
+          or location.box ~= math.floor(location.box) then
+        return nil, "Choose a valid Let's Go PC box."
+      end
+      local first = (location.box - 1) * 25
+      if count < first or count >= first + 25 then
+        return nil, "Let's Go storage is packed. Choose the next box with an open slot."
+      end
+    end
     out = replace(out, DATA + count * SLOT_SIZE, raw)
     count = count + 1
     out = replace(out, HEADER + 14, p16(count))
