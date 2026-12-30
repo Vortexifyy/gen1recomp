@@ -379,4 +379,29 @@ function Gen8Save.writeFile(path, changes)
   return true,check,backup
 end
 
+function Gen8Save.decodeContainer(bytes)
+  if type(bytes) ~= "string" or #bytes < 33 then return nil, "The save container is truncated." end
+  local digest, why = hash(bytes:sub(1, -33))
+  if not digest then return nil, why end
+  if digest ~= bytes:sub(-32) then return nil, "The save container hash is invalid." end
+  return readBlocks(cryptOuter(bytes:sub(1, -33)))
+end
+
+function Gen8Save.encodeContainer(blocks)
+  if type(blocks) ~= "table" or type(blocks._order) ~= "table" then
+    return nil, "The save block list is invalid."
+  end
+  local serialized = {}
+  for _, key in ipairs(blocks._order) do
+    local part, why = serializeBlock(blocks[key])
+    if not part then return nil, why end
+    serialized[#serialized + 1] = part
+  end
+  local plain = table.concat(serialized) .. string.rep(string.char(0), 32)
+  local encrypted = cryptOuter(plain:sub(1, -33))
+  local digest, why = hash(encrypted)
+  if not digest then return nil, why end
+  return encrypted .. digest
+end
+
 return Gen8Save
