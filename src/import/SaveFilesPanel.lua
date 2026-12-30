@@ -38,7 +38,8 @@ function Panel.draw(imp, x, y, w, h, m)
   local btnH = math.min(m.btnH or math.floor(40 * scale), math.floor(38 * scale))
   local rowH = math.floor(82 * scale)
 
-  text(x, y, "SAVE FILES", PAL.heading, "heading")
+  local platformName = imp.tab == "ds" and "DS" or imp.tab == "3ds" and "3DS" or "Switch"
+  text(x, y, platformName .. " SAVE FILES", PAL.heading, "heading")
   y = y + math.floor(30 * scale)
   text(x, y, "Link a save file for each game. Scan supported saves, then use Boxes to move Pokémon.", PAL.muted)
   y = y + math.floor(23 * scale)
@@ -67,6 +68,12 @@ function Panel.draw(imp, x, y, w, h, m)
   end
 
   for _, game in ipairs(SaveFiles.GAMES) do
+    local isPlatformGame = (imp.tab == "ds" and game.generation >= 4 and game.generation <= 5)
+      or (imp.tab == "3ds" and game.generation >= 6 and game.generation <= 7
+        and game.id ~= "letsgo_pikachu" and game.id ~= "letsgo_eevee")
+      or (imp.tab == "switch" and (game.generation >= 8
+        or game.id == "letsgo_pikachu" or game.id == "letsgo_eevee"))
+    if isPlatformGame then
     local _, path = SaveFiles.get(game.id)
     Theme.card(x, y, w, rowH)
     local clearW = path and math.floor(62 * scale) or 0
@@ -168,6 +175,7 @@ function Panel.draw(imp, x, y, w, h, m)
         })
     end
     y = y + rowH + math.floor(6 * scale)
+    end
   end
   return y - startY
 end
