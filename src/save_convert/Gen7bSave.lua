@@ -218,11 +218,8 @@ function Gen7bSave.write(bytes, changes)
 
     local starter = u16(out, HEADER + 12)
     if starter == index then starter = EMPTY_POINTER elseif starter ~= EMPTY_POINTER and starter > index then starter = starter - 1 end
-    for slot = index, count - 2 do
-      local nextRaw = out:sub(DATA + (slot + 1) * SLOT_SIZE + 1, DATA + (slot + 2) * SLOT_SIZE)
-      out = replace(out, DATA + slot * SLOT_SIZE, nextRaw)
-    end
-    out = replace(out, DATA + (count - 1) * SLOT_SIZE, string.rep("\0", SLOT_SIZE))
+    local tail = out:sub(DATA + (index + 1) * SLOT_SIZE + 1, DATA + count * SLOT_SIZE)
+    out = replace(out, DATA + index * SLOT_SIZE, tail .. string.rep("\0", SLOT_SIZE))
     for slot = 1, 6 do out = replace(out, HEADER + (slot - 1) * 2, p16(pointers[slot])) end
     out = replace(out, HEADER + 12, p16(starter))
     count = count - 1
