@@ -12,6 +12,7 @@ function ExternalAdapters.install(registry)
   local Gen5Save = require("src.save_convert.Gen5Save")
   local Gen6Save = require("src.save_convert.Gen6Save")
   local Gen8Save = require("src.save_convert.Gen8Save")
+  local Gen7bSave = require("src.save_convert.Gen7bSave")
   local adapters = {
     Gen4Save.adapter("nds_dp", "Diamond / Pearl save", "dp"),
     Gen4Save.adapter("nds_pt", "Platinum save", "pt"),
@@ -22,6 +23,7 @@ function ExternalAdapters.install(registry)
     { id = "switch_swsh", title = "Pokémon Sword / Shield save",
       identify = function(bytes) return Gen8Save.read(bytes) and 1 or false end,
       read = Gen8Save.read, write = Gen8Save.write },
+    Gen7bSave.adapter("switch_letsgo", "Pokémon Let’s Go save"),
   }
 
   for _, adapter in ipairs(adapters) do
