@@ -41,7 +41,13 @@ local function fromHex(s)
   return (s:gsub("%x%x", function(pair) return string.char(tonumber(pair, 16)) end))
 end
 local function nextSeed(seed)
-  return (seed * 0x41C64E6D + 0x6073) % 4294967296
+  local lo, hi = seed % 65536, math.floor(seed / 65536)
+  local product = lo * 0x4E6D
+  local nextLo = product % 65536
+  local nextHi = (hi * 0x4E6D + lo * 0x41C6 + math.floor(product / 65536)) % 65536
+  nextLo = nextLo + 0x6073
+  if nextLo >= 65536 then nextLo, nextHi = nextLo - 65536, (nextHi + 1) % 65536 end
+  return nextHi * 65536 + nextLo
 end
 local function cryptWord(bytes, offset, seed)
   seed = nextSeed(seed)
