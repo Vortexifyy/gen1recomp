@@ -74,3 +74,11 @@ The Boxes tab supports Gen 4 → Gen 5, Gen 5 → Gen 6, Gen 4 → ORAS (Gen 6),
 
 
 The scanner handles raw Gen 4/5 DS saves, decrypted ORAS exports, and raw Sword/Shield `main` saves. It exports serialized PK4/PK5/PK6/PK8 records plus a title-specific adapter ID. Sword/Shield reads validate the save hash and block table; ORAS reads validate the BEEF block table; DS reads validate their save blocks. Folder scans also recognize an extensionless file named `main`. Current writers support same-generation record moves into PC boxes, and Sword/Shield can also receive party moves.
+
+## Launcher Save Files tab
+
+The launcher lists the mainline releases and remembers one selected save path per title. For titles with an installed adapter, **Scan** reads the linked save directly and refreshes its external Pokédex source. Open **Boxes** to move Pokémon between that save and Home; supported writers update the source save and keep unrelated save data intact.
+
+The current direct adapters cover Diamond/Pearl, Platinum, HeartGold/SoulSilver, Black/White, Black 2/White 2, Omega Ruby/Alpha Sapphire, and Sword/Shield. Red through LeafGreen can be imported to a G1R save slot; **Write back** exports the active slot to the linked file after preserving and verifying a timestamped backup. Other listed titles keep their paths, but need a save adapter before G1R can scan or transfer their records.
+
+A linked save is not launched by G1R. Scanning is read-only; source-file changes occur only when the player chooses a Box transfer or presses **Write back**.
