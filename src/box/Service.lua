@@ -257,18 +257,20 @@ function Service:withdraw(source, refs, pcBox, repair)
     local writable = source.adapter == "switch_swsh" or source.adapter == "3ds_oras"
       or source.adapter == "nds_dp" or source.adapter == "nds_pt" or source.adapter == "nds_hgss"
       or source.adapter == "nds_bw" or source.adapter == "nds_b2w2"
+      or source.adapter == "switch_letsgo" or source.adapter == "switch_letsgo"
     if not writable then
       return nil, "This external save is still read-only for transfers."
     end
     if repair then return nil, "External Pokémon records must move without editing their data." end
     local isSword = source.adapter == "switch_swsh"
-    local maxBox = isSword and 32 or source.adapter == "3ds_oras" and 31
+    local isLetsGo = source.adapter == "switch_letsgo"
+    local maxBox = isSword and 32 or isLetsGo and 40 or source.adapter == "3ds_oras" and 31
       or (source.adapter == "nds_bw" or source.adapter == "nds_b2w2") and 24 or 18
     if type(pcBox) ~= "number" or pcBox ~= math.floor(pcBox)
         or pcBox < (isSword and 0 or 1) or pcBox > maxBox then
       return nil, "Choose a valid destination box."
     end
-    local expectedFormat = isSword and "pk8" or source.generation == 6 and "pk6" or "pk136"
+    local expectedFormat = isSword and "pk8" or isLetsGo and "pk7b" or source.generation == 6 and "pk6" or "pk136"
     local selectedEntries, inserts, ids = {}, {}, {}
     for _, ref in ipairs(refs) do
       local entry = Store.at(self.state, ref.box, ref.slot)
