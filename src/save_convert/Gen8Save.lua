@@ -210,8 +210,8 @@ local function decodeRecord(raw)
   local experience = bytes[0x11] + bytes[0x12] * 256
     + bytes[0x13] * 65536 + bytes[0x14] * 16777216
   local level = Experience.level(species, experience)
-  return {species=species, experience=experience,
-    shiny=(unsigned(bit.bxor(tid,sid,bit.band(pid,0xFFFF),bit.rshift(pid,16)))<16),
+  local shiny = unsigned(bit.bxor(tid,sid,bit.band(pid,0xFFFF),bit.rshift(pid,16))) < 16
+  return {species=species, experience=experience, shiny=shiny, isShiny=shiny,
     level=level, nickname=decodeNickname(bytes)}
 end
 local function fromHex(s)
